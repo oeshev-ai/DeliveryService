@@ -7,7 +7,10 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-**Демо Mini App:** [открыть](https://miobot.ru/delivery-service/ui) · **API-документация:** [docs/API.md](docs/API.md) · **Скриншоты:** [docs/screenshots](docs/screenshots)
+**Демо:** [ServizioDiConsegna_bot](https://t.me/ServizioDiConsegna_bot) · демо-заказ `ORD-1001`, последние 4 телефона `4567`
+(сценарий: статус → трекинг в Mini App → претензия/возврат → отзыв)
+· **API стенда:** `/docs` только внутри стенда, наружу не публикуется
+· **Скриншоты:** [docs/screenshots](docs/screenshots)
 
 ![трекинг](docs/screenshots/miniapp.gif)
 
