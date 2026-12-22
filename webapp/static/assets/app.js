@@ -160,7 +160,11 @@
   });
 
   function apiBase() {
-    return `${window.location.origin}/webapp/v1`;
+    // /ui или /delivery-service/ui → API рядом: /webapp/v1 или /delivery-service/webapp/v1
+    const path = window.location.pathname.replace(/\/+$/, "") || "/";
+    const uiIdx = path.lastIndexOf("/ui");
+    const prefix = uiIdx >= 0 ? path.slice(0, uiIdx) : "";
+    return `${window.location.origin}${prefix}/webapp/v1`;
   }
 
   function authHeaders() {

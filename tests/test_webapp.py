@@ -65,12 +65,17 @@ def test_webapp_order_url() -> None:
         _webapp_order_url("http://localhost:8000/ui", "ORD-1001", tab="map")
         == "http://localhost:8000/ui/?order_id=ORD-1001&tab=map#tab=map"
     )
+    assert (
+        _webapp_order_url("https://miobot.ru/delivery-service/ui", "ORD-1001")
+        == "https://miobot.ru/delivery-service/ui/?order_id=ORD-1001"
+    )
 
 
 def test_is_telegram_webapp_url_requires_https() -> None:
     from delivery_bot.dialog.keyboards import is_telegram_webapp_url
 
     assert is_telegram_webapp_url("https://example.com/ui") is True
+    assert is_telegram_webapp_url("https://miobot.ru/delivery-service/ui") is True
     assert is_telegram_webapp_url("http://localhost:8000/ui") is False
     assert is_telegram_webapp_url(None) is False
 

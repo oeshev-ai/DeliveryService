@@ -7,7 +7,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-**Демо Mini App:** ⟨ссылка⟩ · **API-документация:** `/docs` · **Скриншоты:** [docs/screenshots](docs/screenshots)
+**Демо Mini App:** [открыть](https://miobot.ru/delivery-service/ui) · **API-документация:** [docs/API.md](docs/API.md) · **Скриншоты:** [docs/screenshots](docs/screenshots)
 
 ![трекинг](docs/screenshots/miniapp.gif)
 
