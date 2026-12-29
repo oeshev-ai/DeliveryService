@@ -7,7 +7,8 @@ import re
 from typing import Any, cast
 from urllib.parse import urlparse, urlunparse
 
-_PHONE_RE = re.compile(r"(\+?\d[\d\s\-()]{8,}\d)")
+# Даты вида 2026-12-29 похожи на телефон по набору символов, их не трогаем.
+_PHONE_RE = re.compile(r"(?<!\d)(?!(?:19|20)\d{2}-\d{2}-\d{2}(?![\d-]))(\+?\d[\d\s\-()]{8,}\d)")
 # Параметры запросов, которые httpx и uvicorn пишут в лог вместе с URL.
 _PII_QUERY_RE = re.compile(r"(?i)([?&](?:phone_last4|last4|phone|user_id)=)[^&\s\"]+")
 _LAST4_FIELD_RE = re.compile(r"^(\d{4})$")
