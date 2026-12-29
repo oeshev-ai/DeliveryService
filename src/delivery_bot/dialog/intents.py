@@ -37,6 +37,13 @@ class IntentMatch:
     source: str  # command | keyword | callback | unknown
 
 
+# Проверяются первыми: просьбу об операторе и жалобу нельзя перебить другими словами
+# («жалоба на курьера», «оператора, не нужен бот»).
+_PRIORITY_RULES: list[tuple[Intent, tuple[str, ...]]] = [
+    (Intent.OPERATOR, ("оператор",)),
+    (Intent.CLAIM, ("претензи", "жалоб", "рекламац")),
+]
+
 # (intent, keywords) — порядок важен: более специфичные раньше
 _KEYWORD_RULES: list[tuple[Intent, tuple[str, ...]]] = [
     (Intent.STATUS, ("статус", "где заказ", "отследить", "трек", "заказ номер")),
@@ -44,10 +51,10 @@ _KEYWORD_RULES: list[tuple[Intent, tuple[str, ...]]] = [
     (Intent.CHANGE, ("изменить", "сменить адрес", "другое время", "перенести")),
     (Intent.CANCEL, ("отмен", "отменить заказ", "не нужен")),
     (Intent.FAQ, ("вопрос", "faq", "зона доставки", "минимальная сумма", "оплата", "график")),
-    (Intent.CLAIM, ("претензи", "жалоб", "рекламац", "проблема с заказом")),
+    (Intent.CLAIM, ("проблема с заказом",)),
     (Intent.REVIEW, ("отзыв", "оценк", "оставить отзыв")),
     (Intent.REORDER, ("повтор", "заказать снова", "из истории")),
-    (Intent.OPERATOR, ("оператор", "человек", "поддержк", "менеджер")),
+    (Intent.OPERATOR, ("человек", "поддержк", "менеджер")),
     (Intent.MENU, ("меню", "главное меню", "назад")),
     (Intent.HELP, ("помощ", "справка", "что умеешь")),
     (Intent.CONTINUE, ("продолжить", "продолжить диалог")),
@@ -112,6 +119,10 @@ class IntentMatcher:
         # точная команда без слэша
         if normalized in _COMMAND_MAP:
             return IntentMatch(_COMMAND_MAP[normalized], 0.95, "keyword")
+
+        for intent, keywords in _PRIORITY_RULES:
+            if any(kw in normalized for kw in keywords):
+                return IntentMatch(intent, 0.9, "keyword")
 
         best: IntentMatch | None = None
         for intent, keywords in _KEYWORD_RULES:

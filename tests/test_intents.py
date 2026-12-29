@@ -33,3 +33,12 @@ def test_match_keywords_cancel() -> None:
 def test_match_unknown() -> None:
     m = IntentMatcher()
     assert m.match_text("абракадабра xyz").intent == Intent.UNKNOWN
+
+
+def test_operator_and_claim_win_over_other_keywords() -> None:
+    m = IntentMatcher()
+    assert m.match_text("Жалоба на курьера").intent == Intent.CLAIM
+    assert m.match_text("Претензия: где заказ?").intent == Intent.CLAIM
+    assert m.match_text("оператора, не нужен бот").intent == Intent.OPERATOR
+    assert m.match_text("где курьер").intent == Intent.COURIER
+    assert m.match_text("проблема с заказом").intent == Intent.CLAIM
