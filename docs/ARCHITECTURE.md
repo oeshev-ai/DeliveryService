@@ -12,7 +12,7 @@
 
 `MockPaymentGateway.refund` (`src/delivery_bot/integrations/payments/mock.py`, `_idempotent_op`) с одним ключом и одной суммой при двух параллельных вызовах возвращает один `payment_id` и `ok=True`. Тот же ключ с другой суммой возвращает `ok=False`, в `message` есть «другой суммой». Разные ключи дают разные `payment_id`.
 
-`Settings._reject_insecure_production`: при `app_env=local` принимаются `api_key=dev_api_key_change_me`, `admin_basic_password=admin_change_me`, пустой `telegram_bot_token` и `webapp_dev_bypass=True`. При `app_env=production` этот набор поднимает `ValidationError` с текстом `Insecure production configuration`. Набор с другими секретами, непустым токеном и `webapp_dev_bypass=False` создаётся.
+`Settings._reject_insecure_production`: при `app_env=local` принимаются `api_key=dev_api_key_change_me`, `admin_basic_password=admin_change_me`, пустой `telegram_bot_token` и `webapp_dev_bypass=True`. При `app_env=production` этот набор поднимает `ValidationError` с текстом `Insecure production configuration`. Набор с другими секретами, непустым токеном и `webapp_dev_bypass=False` создаётся. `APP_ENV` принимает только `local`, `test` и `production`; регистр и пробелы по краям не важны. С любым другим значением, например `prod`, `Settings` не создаётся и сервис не стартует.
 
 `require_api_key` (`src/delivery_bot/api/auth.py`): `GET /oms/v1/cancel-reasons` с неверным `X-API-Key` отвечает 401 и `detail == "Invalid API key"`. Верный ключ из `get_settings().api_key` отвечает 200 и JSON-списком.
 

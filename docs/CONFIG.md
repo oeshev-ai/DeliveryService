@@ -47,6 +47,8 @@
 
 `payment_mock` и `oms_mock` в `src/` встречаются только как поля `Settings`. `cancel_routes` и `change_routes` создают `MockPaymentGateway`. `bot_app` создаёт `MockTmsService`.
 
+`APP_ENV` принимает только `local`, `test` и `production`; регистр и пробелы по краям не важны. С любым другим значением, например `prod`, `Settings` не создаётся и сервис не стартует.
+
 При `APP_ENV=production` валидатор `Settings._reject_insecure_production` описан в разделе ниже.
 
 `GET /metrics` API отдаёт тело `render_metrics()`. Пустое тело — ответ 404 с текстом `metrics disabled`.

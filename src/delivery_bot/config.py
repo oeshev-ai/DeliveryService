@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEFAULT_API_KEY = "dev_api_key_change_me"
@@ -23,7 +24,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_env: str = "local"
+    app_env: Literal["local", "test", "production"] = "local"
     app_name: str = "delivery-bot"
     log_level: str = "INFO"
     log_json: bool = True
@@ -74,6 +75,12 @@ class Settings(BaseSettings):
     review_reminder_delay_seconds: int = 3600
 
     metrics_enabled: bool = True
+
+    @field_validator("app_env", mode="before")
+    @classmethod
+    def _normalize_app_env(cls, value: object) -> object:
+        """Убирает пробелы и регистр: ``Production`` не должен обходить проверку."""
+        return value.strip().lower() if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def _reject_insecure_production(self) -> Settings:
