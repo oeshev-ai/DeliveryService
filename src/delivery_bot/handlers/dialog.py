@@ -32,6 +32,12 @@ _STATUS_INPUT_STATES = {
     DialogState.AWAITING_PHONE_LAST4,
 }
 
+# Здесь клиент вводит свободный текст, поэтому оператора зовёт только само слово.
+_FREE_TEXT_STATES = {
+    DialogState.FAQ,
+    DialogState.CHANGE_AWAITING_ADDRESS,
+}
+
 _AFTER_VERIFY_READY = {
     DialogState.ORDER_STATUS,
     DialogState.MAIN_MENU,
@@ -68,6 +74,15 @@ def _is_stale_confirm(query: CallbackQuery, session: DialogSession) -> bool:
         and expected is not None
         and query.message.message_id != expected
     )
+
+
+def _asks_operator(manager: DialogManager, session: DialogSession, text: str) -> bool:
+    """True, если вместо ожидаемого ввода клиент зовёт оператора."""
+    if session.state in _STATUS_INPUT_STATES:
+        return manager.matcher.match_text(text).intent == Intent.OPERATOR
+    if session.state in _FREE_TEXT_STATES:
+        return text.strip(' .!«»"').lower() == "оператор"
+    return False
 
 
 async def _resolve_response(
@@ -192,6 +207,12 @@ async def on_text(
             )
         else:
             response = await escalation_service.handle_input(dialog_session, text)
+        await message.answer(response.text, reply_markup=response.reply_markup)
+        return
+
+    if _asks_operator(dialog_manager, dialog_session, text):
+        dialog_session.context.pop("after_verify", None)
+        response = await escalation_service.start(dialog_session)
         await message.answer(response.text, reply_markup=response.reply_markup)
         return
 
