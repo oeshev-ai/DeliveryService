@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from aiogram import F, Router
 from aiogram.filters import Command
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InaccessibleMessage, Message
 
 from delivery_bot.dialog.intents import Intent
 from delivery_bot.dialog.manager import DialogManager, DialogResponse
@@ -38,6 +38,33 @@ _AFTER_VERIFY_READY = {
     DialogState.REVIEW,
     DialogState.REORDER,
 }
+
+
+_CONFIRM_CALLBACKS = {"cancel:confirm", "change:pay_confirm"}
+_CONFIRM_STATES = {DialogState.CANCEL_CONFIRM, DialogState.CHANGE_CONFIRM_PAY}
+_STALE_CONFIRM_TEXT = "Эта кнопка устарела — воспользуйтесь последним сообщением с подтверждением."
+
+
+async def _answer_with_confirm(
+    message: Message | InaccessibleMessage,
+    session: DialogSession,
+    response: DialogResponse,
+) -> None:
+    """Отправляет ответ и запоминает, какое сообщение ждёт подтверждения."""
+    sent = await message.answer(response.text, reply_markup=response.reply_markup)
+    if session.state in _CONFIRM_STATES:
+        session.context["confirm_message_id"] = sent.message_id
+
+
+def _is_stale_confirm(query: CallbackQuery, session: DialogSession) -> bool:
+    """True, если подтверждение нажато не в последнем экране подтверждения."""
+    expected = session.context.get("confirm_message_id")
+    return (
+        query.data in _CONFIRM_CALLBACKS
+        and query.message is not None
+        and expected is not None
+        and query.message.message_id != expected
+    )
 
 
 async def _resolve_response(
@@ -188,12 +215,12 @@ async def on_text(
 
     if dialog_session.state == DialogState.CHANGE_AWAITING_ADDRESS:
         response = await change_service.handle_input(dialog_session, message.text or "")
-        await message.answer(response.text, reply_markup=response.reply_markup)
+        await _answer_with_confirm(message, dialog_session, response)
         return
 
     if dialog_session.state == DialogState.CANCEL_AWAITING_COMMENT:
         response = await cancel_service.handle_input(dialog_session, message.text or "")
-        await message.answer(response.text, reply_markup=response.reply_markup)
+        await _answer_with_confirm(message, dialog_session, response)
         return
 
     if dialog_session.state == DialogState.CLAIM:
@@ -267,10 +294,13 @@ async def on_change_callback(
     dialog_session: DialogSession,
     change_service: OrderChangeService,
 ) -> None:
+    if _is_stale_confirm(query, dialog_session):
+        await query.answer(_STALE_CONFIRM_TEXT, show_alert=True)
+        return
     response = await change_service.handle_callback(dialog_session, query.data or "")
     await query.answer()
     if query.message:
-        await query.message.answer(response.text, reply_markup=response.reply_markup)
+        await _answer_with_confirm(query.message, dialog_session, response)
 
 
 @router.callback_query(F.data.startswith("cancel:"))
@@ -279,10 +309,13 @@ async def on_cancel_callback(
     dialog_session: DialogSession,
     cancel_service: OrderCancelService,
 ) -> None:
+    if _is_stale_confirm(query, dialog_session):
+        await query.answer(_STALE_CONFIRM_TEXT, show_alert=True)
+        return
     response = await cancel_service.handle_callback(dialog_session, query.data or "")
     await query.answer()
     if query.message:
-        await query.message.answer(response.text, reply_markup=response.reply_markup)
+        await _answer_with_confirm(query.message, dialog_session, response)
 
 
 @router.callback_query(F.data.startswith("faq:"))
