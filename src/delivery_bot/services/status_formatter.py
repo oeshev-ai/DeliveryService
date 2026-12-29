@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from delivery_bot.dialog.texts import escape_html
 from delivery_bot.integrations.oms.schemas import OrderDTO, OrderSummaryDTO
 from delivery_bot.services.order_policy import OrderStatus
 
@@ -51,17 +52,17 @@ def format_order_status(order: OrderDTO, *, verified: bool = True) -> str:
     if order.delivery_slot:
         lines.append(f"Слот: {order.delivery_slot}")
     if verified:
-        lines.append(f"Адрес: {order.address}")
+        lines.append(f"Адрес: {escape_html(order.address)}")
         if order.courier_name:
-            lines.append(f"Курьер: {order.courier_name}")
+            lines.append(f"Курьер: {escape_html(order.courier_name)}")
             if order.courier_phone:
-                lines.append(f"Телефон курьера: {order.courier_phone}")
+                lines.append(f"Телефон курьера: {escape_html(order.courier_phone)}")
         lines.append(f"Сумма: {order.total_amount} ₽")
         if order.items:
             lines.append("Состав:")
             for item in order.items:
                 flag = "" if item.available else " (нет в наличии)"
-                lines.append(f"• {item.name} × {item.quantity} — {item.price} ₽{flag}")
+                lines.append(f"• {escape_html(item.name)} × {item.quantity} — {item.price} ₽{flag}")
     return "\n".join(lines)
 
 

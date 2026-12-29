@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from html import escape
+
 CONSENT_TEXT = (
     "Перед началом мне нужно ваше согласие на обработку персональных данных "
     "(152-ФЗ / GDPR) и принятие условий оферты сервиса доставки.\n\n"
@@ -89,6 +91,11 @@ OPERATOR_HANDOFF_CLOSED = (
 BLOCKED_TEXT = (
     "Слишком много неудачных попыток. Попробуйте снова через {minutes} мин или напишите «оператор»."
 )
+
+
+def escape_html(value: object) -> str:
+    """Экранирует чужой текст: сообщения уходят в Telegram с parse_mode=HTML."""
+    return escape(str(value), quote=False)
 
 
 def format_blocked(seconds: int) -> str:

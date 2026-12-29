@@ -118,3 +118,17 @@ async def test_parallel_reorder_same_key_creates_one_order(api: httpx.AsyncClien
     same = await asyncio.gather(*(_reorder("reorder-key-1") for _ in range(3)))
     assert set(same) == {"ORD-3003"}
     assert await _reorder("reorder-key-2") == "ORD-3004"
+
+
+async def test_cancel_message_escapes_comment(api: httpx.AsyncClient) -> None:
+    """Текст ответа — HTML для Telegram, комментарий клиента в нём экранирован."""
+    resp = await api.post(
+        "/oms/v1/orders/cancel",
+        json={
+            "order_id": "ORD-3001",
+            "reason_code": "other",
+            "comment": "цена < 500",
+            "idempotency_key": "escape-key-1",
+        },
+    )
+    assert "цена &lt; 500" in resp.json()["message"]

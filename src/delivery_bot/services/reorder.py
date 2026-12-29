@@ -10,6 +10,7 @@ from delivery_bot.dialog.keyboards import main_menu_keyboard
 from delivery_bot.dialog.manager import DialogResponse
 from delivery_bot.dialog.session import DialogSession
 from delivery_bot.dialog.states import DialogState
+from delivery_bot.dialog.texts import escape_html
 from delivery_bot.integrations.oms.cache import OrderStatusCache
 from delivery_bot.integrations.oms.client import OmsClient, OmsError
 from delivery_bot.integrations.oms.post_delivery_client import PostDeliveryClient
@@ -163,12 +164,14 @@ class ReorderService:
         session.state = DialogState.REORDER
         lines = [
             f"Повтор заказа <b>{preview.source_order_id}</b>",
-            f"Адрес: {preview.address}",
+            f"Адрес: {escape_html(preview.address)}",
             f"Слот: {preview.delivery_slot or '—'}",
             f"Сумма: {preview.total_amount} ₽",
         ]
         if preview.skipped_items:
-            lines.append("Пропущено (нет в наличии): " + ", ".join(preview.skipped_items))
+            lines.append(
+                "Пропущено (нет в наличии): " + escape_html(", ".join(preview.skipped_items))
+            )
         lines.append("\nПодтвердить?")
         return DialogResponse(
             text="\n".join(lines),

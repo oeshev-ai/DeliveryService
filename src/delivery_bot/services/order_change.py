@@ -10,6 +10,7 @@ from delivery_bot.dialog.keyboards import main_menu_keyboard, operator_offer_key
 from delivery_bot.dialog.manager import DialogResponse
 from delivery_bot.dialog.session import DialogSession
 from delivery_bot.dialog.states import DialogState
+from delivery_bot.dialog.texts import escape_html
 from delivery_bot.integrations.oms.cache import OrderStatusCache
 from delivery_bot.integrations.oms.client import OmsClient, OmsError
 from delivery_bot.integrations.oms.schemas import OrderDTO
@@ -108,7 +109,7 @@ class OrderChangeService:
         time_ok = can_change_time(order.status)
         lines = [
             f"Заказ <b>{order.id}</b> — {status_badge(order.status)}",
-            f"Адрес: {order.address}",
+            f"Адрес: {escape_html(order.address)}",
             f"Слот: {order.delivery_slot or '—'}",
             "",
         ]
@@ -229,7 +230,7 @@ class OrderChangeService:
             return DialogResponse(
                 text=(
                     f"{quote.message}\n\n"
-                    f"Новый адрес: <b>{quote.normalized_address}</b>\n"
+                    f"Новый адрес: <b>{escape_html(quote.normalized_address)}</b>\n"
                     f"Доплата: <b>{quote.surcharge} ₽</b>\n\n"
                     "Подтвердите оплату доплаты."
                 ),
@@ -286,7 +287,7 @@ class OrderChangeService:
         if result.ok and result.order:
             await self._cache.set(result.order)
             return DialogResponse(
-                text=result.message + f"\nТекущий адрес: {result.order.address}",
+                text=result.message + f"\nТекущий адрес: {escape_html(result.order.address)}",
                 reply_markup=main_menu_keyboard(active_order_id=result.order.id),
             )
         return DialogResponse(

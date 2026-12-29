@@ -8,6 +8,7 @@ from delivery_bot.dialog.keyboards import main_menu_keyboard, operator_offer_key
 from delivery_bot.dialog.manager import DialogResponse
 from delivery_bot.dialog.session import DialogSession
 from delivery_bot.dialog.states import DialogState
+from delivery_bot.dialog.texts import escape_html
 from delivery_bot.integrations.faq.client import FaqClient, FaqError
 from delivery_bot.integrations.faq.schemas import FaqArticleDTO, FaqAskResponse
 from delivery_bot.logging_setup import get_logger
@@ -171,7 +172,9 @@ class FaqService:
         elif result.source == "keyword" and result.ok:
             header = "📘 Из базы знаний:\n\n"
 
-        text = header + result.answer
+        # Статьи пишет администратор, ответ LLM — чужой текст.
+        answer = escape_html(result.answer) if result.source == "llm" else result.answer
+        text = header + answer
         if result.escalate and result.ok:
             faq_q = session.context.get("faq_last_question")
             if faq_q:

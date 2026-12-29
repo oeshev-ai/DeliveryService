@@ -10,6 +10,7 @@ from delivery_bot.dialog.keyboards import main_menu_keyboard, operator_offer_key
 from delivery_bot.dialog.manager import DialogResponse
 from delivery_bot.dialog.session import DialogSession
 from delivery_bot.dialog.states import DialogState
+from delivery_bot.dialog.texts import escape_html
 from delivery_bot.integrations.oms.cache import OrderStatusCache
 from delivery_bot.integrations.oms.cancel_schemas import CANCEL_REASONS
 from delivery_bot.integrations.oms.client import OmsClient, OmsError
@@ -331,12 +332,12 @@ class OrderCancelService:
             f"Причина: {reason_label}",
         ]
         if comment:
-            lines.append(f"Комментарий: {comment}")
+            lines.append(f"Комментарий: {escape_html(comment)}")
 
         if mode == "partial":
             selected = {int(x) for x in session.context.get("cancel_item_ids") or []}
             names = [i.name for i in order.items if i.id in selected]
-            lines.append(f"Убрать: {', '.join(names)}")
+            lines.append(f"Убрать: {escape_html(', '.join(names))}")
             lines.append("Будет оформлен пропорциональный возврат.")
         else:
             lines.append(f"Полная отмена, возврат: {order.total_amount} ₽")

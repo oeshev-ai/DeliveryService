@@ -162,7 +162,7 @@ async def process_operator_replies(ctx: dict[str, Any]) -> None:
                 await CrmRepository(session).mark_delivered(msg.id)
             continue
 
-        body = f"{texts.OPERATOR_REPLY_PREFIX}{msg.body}"
+        body = f"{texts.OPERATOR_REPLY_PREFIX}{texts.escape_html(msg.body)}"
         try:
             await bot.send_message(int(ticket.user_id), body)
             async with session_scope(factory) as session:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from html import escape
 from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -76,7 +77,7 @@ async def _do_full_cancel(
 
     reason_label = _REASON_LABELS[reason_code]
     note = (comment or "").strip()
-    extra = f"\nКомментарий: {note}" if note else ""
+    extra = f"\nКомментарий: {escape(note, quote=False)}" if note else ""
 
     return CancelResponse(
         ok=True,
@@ -188,12 +189,14 @@ async def cancel_order_partial(
 
     reason_label = _REASON_LABELS[body.reason_code]
     note = (body.comment or "").strip()
-    extra = f"\nКомментарий: {note}" if note else ""
+    extra = f"\nКомментарий: {escape(note, quote=False)}" if note else ""
+
+    names = escape(", ".join(removed_names), quote=False)
 
     return CancelResponse(
         ok=True,
         message=(
-            f"Из заказа {order.id} удалены позиции: {', '.join(removed_names)}.\n"
+            f"Из заказа {order.id} удалены позиции: {names}.\n"
             f"Причина: {reason_label}.{extra}\n"
             f"{pay.message}.\n"
             f"Новая сумма: {order.total_amount} ₽."

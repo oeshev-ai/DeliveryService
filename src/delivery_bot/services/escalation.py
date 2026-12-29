@@ -87,7 +87,7 @@ class EscalationService:
         reason = session.context.get("escalation_reason")
         prefix = ""
         if reason and reason != "operator":
-            prefix = f"Контекст: {reason}\n\n"
+            prefix = f"Контекст: {texts.escape_html(reason)}\n\n"
         return DialogResponse(
             text=texts.ESCALATION_ASK_TEXT.format(prefix=prefix),
             reply_markup=InlineKeyboardMarkup(

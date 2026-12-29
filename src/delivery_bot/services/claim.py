@@ -8,6 +8,7 @@ from delivery_bot.dialog.keyboards import main_menu_keyboard, operator_offer_key
 from delivery_bot.dialog.manager import DialogResponse
 from delivery_bot.dialog.session import DialogSession
 from delivery_bot.dialog.states import DialogState
+from delivery_bot.dialog.texts import escape_html
 from delivery_bot.integrations.oms.cache import OrderStatusCache
 from delivery_bot.integrations.oms.client import OmsClient, OmsError
 from delivery_bot.integrations.oms.post_delivery_client import PostDeliveryClient
@@ -152,7 +153,7 @@ class ClaimService:
             text=(
                 f"Заказ: {session.context.get('claim_order_id')}\n"
                 f"Причина: {label}\n"
-                f"Комментарий: {comment or '—'}\n\nОтправить претензию?"
+                f"Комментарий: {escape_html(comment) or '—'}\n\nОтправить претензию?"
             ),
             reply_markup=_confirm_keyboard(),
         )

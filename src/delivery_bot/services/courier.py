@@ -10,6 +10,7 @@ from delivery_bot.dialog.keyboards import (
 from delivery_bot.dialog.manager import DialogResponse
 from delivery_bot.dialog.session import DialogSession
 from delivery_bot.dialog.states import DialogState
+from delivery_bot.dialog.texts import escape_html
 from delivery_bot.integrations.oms.cache import OrderStatusCache
 from delivery_bot.integrations.oms.client import OmsClient, OmsError
 from delivery_bot.integrations.tms.mock import MockTmsService
@@ -81,9 +82,9 @@ class CourierService:
             f"Статус: {status_badge(order.status)}",
         ]
         if point.courier_name:
-            lines.append(f"Курьер: <b>{point.courier_name}</b>")
+            lines.append(f"Курьер: <b>{escape_html(point.courier_name)}</b>")
             if point.courier_phone:
-                lines.append(f"Телефон: {point.courier_phone}")
+                lines.append(f"Телефон: {escape_html(point.courier_phone)}")
         else:
             lines.append("Курьер ещё не назначен.")
 
