@@ -76,13 +76,20 @@ async def get_webapp_order(
     """Статус заказа + трекинг для виджета/карты."""
     store = WebAppBindingStore(redis, ttl_seconds=settings.webapp_binding_ttl_seconds)
     oid = order_id.strip().upper()
-    if not await store.can_access(str(user.id), oid):
+    repo = OmsRepository(session)
+    allowed = await store.can_access(str(user.id), oid)
+    if not allowed:
+        # Заказы из истории: тот же полный телефон, что у подтверждённых в боте.
+        binding = await store.get(str(user.id))
+        allowed = binding is not None and await repo.is_owned(
+            oid, binding.phone_last4, binding.order_ids
+        )
+    if not allowed:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Order is not linked to this user. Verify it in the bot first.",
         )
 
-    repo = OmsRepository(session)
     order = await repo.get_by_id(oid)
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")

@@ -43,6 +43,16 @@ def _normalized_phone_sql(phone: InstrumentedAttribute[str]) -> ColumnElement[st
     return func.regexp_replace(digits, "^8([0-9]{10})$", r"7\1")
 
 
+def _same_phone_as(last4: str, owner_order_ids: Collection[str]) -> ColumnElement[bool]:
+    """Условие: полный телефон заказа совпадает с телефоном одного из ``owner_order_ids``."""
+    owner = aliased(OrderModel)
+    owner_phones = select(_normalized_phone_sql(owner.phone)).where(
+        owner.id.in_([oid.upper() for oid in owner_order_ids]),
+        owner.phone_last4 == last4,
+    )
+    return _normalized_phone_sql(OrderModel.phone).in_(owner_phones)
+
+
 def to_order_dto(order: OrderModel) -> OrderDTO:
     """ORM → DTO."""
     return OrderDTO(
@@ -174,10 +184,19 @@ class OmsRepository:
             .limit(limit)
         )
         if owner_order_ids is not None:
-            owner = aliased(OrderModel)
-            owner_phones = select(_normalized_phone_sql(owner.phone)).where(
-                owner.id.in_([oid.upper() for oid in owner_order_ids]),
-                owner.phone_last4 == last4,
-            )
-            stmt = stmt.where(_normalized_phone_sql(OrderModel.phone).in_(owner_phones))
+            stmt = stmt.where(_same_phone_as(last4, owner_order_ids))
         return list((await self._session.scalars(stmt)).all())
+
+    async def is_owned(
+        self,
+        order_id: str,
+        last4: str,
+        owner_order_ids: Collection[str],
+    ) -> bool:
+        """True, если полный телефон заказа тот же, что у подтверждённых клиентом."""
+        stmt = select(OrderModel.id).where(
+            OrderModel.id == order_id.upper(),
+            OrderModel.phone_last4 == last4,
+            _same_phone_as(last4, owner_order_ids),
+        )
+        return await self._session.scalar(stmt) is not None

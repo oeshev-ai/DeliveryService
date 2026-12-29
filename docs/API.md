@@ -21,7 +21,7 @@
 
 | Метод и путь | Поведение в коде |
 | --- | --- |
-| `GET /webapp/v1/orders/{order_id}` | `get_webapp_user`, затем `WebAppBindingStore.can_access`. Нет доступа — 403, текст `Order is not linked to this user. Verify it in the bot first.` Нет заказа — 404. Тело `WebAppOrderView`, координаты из `MockTmsService.tracking_for` |
+| `GET /webapp/v1/orders/{order_id}` | `get_webapp_user`, затем `WebAppBindingStore.can_access` или `OmsRepository.is_owned` (полный телефон тот же, что у привязанных заказов, — так открываются заказы из истории). Нет доступа — 403, текст `Order is not linked to this user. Verify it in the bot first.` Нет заказа — 404. Тело `WebAppOrderView`, координаты из `MockTmsService.tracking_for` |
 | `GET /webapp/v1/history` | binding пользователя; без binding — пустой список. Иначе `OmsRepository.list_full_by_last4(binding.phone_last4, limit=12, owner_order_ids=binding.order_ids)` — заказы с тем же полным телефоном, что у привязанных, — и отзывы этого `user_id` |
 
 `get_webapp_user`: при `webapp_dev_bypass` и `app_env` из `{local, test}` и заголовке `X-WebApp-Dev-User` возвращает пользователя с этим id. Иначе обязателен `X-Telegram-Init-Data`; `validate_init_data` при `TelegramInitDataError` даёт 401. Redis в `app.state` отсутствует — 503 `Redis is not configured`.
