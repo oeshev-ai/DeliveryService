@@ -61,6 +61,7 @@ async def create_claim(
     body: CreateClaimRequest,
     _: None = Depends(require_api_key),
     session: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_settings),
 ) -> ClaimResponse:
     if body.reason_code not in _REASON_LABELS:
         return ClaimResponse(ok=False, message="Неизвестная причина претензии.")
@@ -70,7 +71,11 @@ async def create_claim(
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    reason = claim_denied_reason(status=order.status, delivered_at=order.delivered_at)
+    reason = claim_denied_reason(
+        status=order.status,
+        delivered_at=order.delivered_at,
+        window_days=settings.claim_window_days,
+    )
     if reason:
         return ClaimResponse(ok=False, message=reason)
 

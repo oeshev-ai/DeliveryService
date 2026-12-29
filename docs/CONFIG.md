@@ -16,7 +16,6 @@
 | `TELEGRAM_WEBAPP_URL` | `http://localhost:8000/ui` |
 | `DATABASE_URL` | `postgresql+asyncpg://delivery:delivery_secret@localhost:5432/delivery` |
 | `REDIS_URL` | `redis://localhost:6379/0` |
-| `API_HOST` / `API_PORT` | `0.0.0.0` / `8000` |
 | `API_KEY` | `dev_api_key_change_me` |
 | `ADMIN_BASIC_USER` / `ADMIN_BASIC_PASSWORD` | `admin` / `admin_change_me` |
 | `HEALTH_HOST` / `HEALTH_PORT` | `0.0.0.0` / `8081` |
@@ -33,8 +32,6 @@
 | `WEBAPP_INIT_DATA_MAX_AGE_SECONDS` | `86400` |
 | `LLM_FAQ_ENABLED` | `false` |
 | `SEED_DEMO_ORDERS` | не задано: `true` вне production, `false` в production |
-| `PAYMENT_MOCK` | `true` |
-| `OMS_MOCK` | `true` |
 | `YANDEX_MAPS_API_KEY` | пустая строка |
 | `LLM_API_KEY` | пустая строка |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` |
@@ -46,7 +43,9 @@
 
 `HOST_API_PORT`, `HOST_BOT_HEALTH_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` читает compose, не `Settings`. В compose `DATABASE_URL` и `REDIS_URL` указывают на хосты `postgres` и `redis`; у бота `TELEGRAM_WEBAPP_URL` по умолчанию `http://localhost:18000/ui`.
 
-`payment_mock` и `oms_mock` в `src/` встречаются только как поля `Settings`. `cancel_routes` и `change_routes` создают `MockPaymentGateway`. `bot_app` создаёт `MockTmsService`.
+`CLAIM_WINDOW_DAYS` читают и API (проверка срока), и бот (текст в сценарии претензии). Адрес и порт API задаёт команда запуска `uvicorn`.
+
+Платежи и трекинг пока только имитируются, настройки для этого нет: `cancel_routes` и `change_routes` создают `MockPaymentGateway`. `bot_app` создаёт `MockTmsService`.
 
 `APP_ENV` принимает только `local`, `test` и `production`; регистр и пробелы по краям не важны. С любым другим значением, например `prod`, `Settings` не создаётся и сервис не стартует.
 

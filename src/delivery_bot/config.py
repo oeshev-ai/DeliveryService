@@ -35,8 +35,6 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://delivery:delivery_secret@localhost:5432/delivery"
     redis_url: str = "redis://localhost:6379/0"
 
-    api_host: str = "0.0.0.0"
-    api_port: int = 8000
     api_key: str = _DEFAULT_API_KEY
     admin_basic_user: str = "admin"
     admin_basic_password: str = _DEFAULT_ADMIN_PASSWORD
@@ -64,8 +62,6 @@ class Settings(BaseSettings):
     llm_faq_enabled: bool = False
     # None — только вне production; на демо-стенде включается явно.
     seed_demo_orders: bool | None = None
-    payment_mock: bool = True
-    oms_mock: bool = True
 
     yandex_maps_api_key: str = ""
     llm_api_key: str = ""
@@ -73,7 +69,7 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-4o-mini"
     llm_mock_latency_ms: int = 80
 
-    claim_window_days: int = 14
+    claim_window_days: int = Field(default=14, ge=1)
     review_reminder_delay_seconds: int = 3600
 
     metrics_enabled: bool = True

@@ -29,6 +29,7 @@ def claim_denied_reason(
     status: str,
     delivered_at: datetime | None,
     now: datetime | None = None,
+    window_days: int = CLAIM_WINDOW_DAYS,
 ) -> str:
     if not can_claim(status):
         return "Претензию можно подать только по доставленному заказу."
@@ -36,8 +37,8 @@ def claim_denied_reason(
         return "Не удалось определить дату доставки — обратитесь к оператору."
     now = now or datetime.now(UTC)
     dt = delivered_at if delivered_at.tzinfo else delivered_at.replace(tzinfo=UTC)
-    if now - dt > timedelta(days=CLAIM_WINDOW_DAYS):
-        return f"Срок подачи претензии истёк ({CLAIM_WINDOW_DAYS} дней после доставки)."
+    if now - dt > timedelta(days=window_days):
+        return f"Срок подачи претензии истёк ({window_days} дней после доставки)."
     return ""
 
 

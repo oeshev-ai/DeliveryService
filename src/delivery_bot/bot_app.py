@@ -111,7 +111,12 @@ async def _run() -> None:
     change_service = OrderChangeService(oms, status_cache)
     cancel_service = OrderCancelService(oms, status_cache)
     faq_service = FaqService(faq_client)
-    claim_service = ClaimService(oms, post_delivery, status_cache)
+    claim_service = ClaimService(
+        oms,
+        post_delivery,
+        status_cache,
+        window_days=settings.claim_window_days,
+    )
     reorder_service = ReorderService(oms, post_delivery, status_cache)
     escalation_service = EscalationService(crm_client)
     dialog_manager = DialogManager()

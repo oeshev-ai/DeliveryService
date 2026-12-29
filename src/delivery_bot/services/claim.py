@@ -19,6 +19,7 @@ from delivery_bot.integrations.oms.post_delivery_schemas import (
 from delivery_bot.integrations.oms.schemas import OrderDTO
 from delivery_bot.logging_setup import get_logger
 from delivery_bot.services.order_policy import can_claim
+from delivery_bot.services.post_delivery import CLAIM_WINDOW_DAYS
 
 logger = get_logger(__name__)
 
@@ -64,7 +65,10 @@ class ClaimService:
         oms: OmsClient,
         post_delivery: PostDeliveryClient,
         cache: OrderStatusCache,
+        *,
+        window_days: int = CLAIM_WINDOW_DAYS,
     ) -> None:
+        self._window_days = window_days
         self._oms = oms
         self._post = post_delivery
         self._cache = cache
@@ -104,7 +108,7 @@ class ClaimService:
         return DialogResponse(
             text=(
                 f"Претензия по заказу <b>{order.id}</b>.\n"
-                "Выберите причину (окно — 14 дней после доставки):"
+                f"Выберите причину (окно — {self._window_days} дней после доставки):"
             ),
             reply_markup=_reasons_keyboard(),
         )
