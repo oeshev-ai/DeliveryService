@@ -20,6 +20,20 @@ docker compose up -d --build
 
 Образ (`Dockerfile`): `python:3.12-slim`, `PYTHONPATH=/app/src`, пользователь `app` (uid/gid 10001), `pip install .`, каталог `webapp` копируется в образ. CMD по умолчанию — uvicorn на порту 8000; compose его переопределяет. `.dockerignore` содержит отдельные токены `.env`, `.venv` и `tests` (`tests/test_alembic_tooling.py`, `test_dockerignore_excludes_secrets_venv_and_tests`).
 
+Redis хранит согласия на ПДн, сессии, ключи идемпотентности и очередь напоминаний. Данные лежат в томе `delivery_redis_data`; снимок пишется раз в минуту при изменениях и при штатной остановке, поэтому после аварии может потеряться до минуты записей.
+
+Обновление со старой версии compose (том Redis был безымянным): без переноса Redis стартует пустым. Один раз выполните до `docker compose up -d --build`:
+
+```bash
+docker compose stop api bot worker
+docker compose exec redis redis-cli save
+docker compose cp redis:/data/dump.rdb ./dump.rdb
+docker compose up --no-start redis
+docker compose cp ./dump.rdb redis:/data/dump.rdb
+docker compose start redis
+rm dump.rdb
+```
+
 Локальные проверки (как в `.github/workflows/ci.yml`, Python 3.12):
 
 ```bash
