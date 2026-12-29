@@ -37,6 +37,8 @@ class CourierService:
         self._webapp_url = webapp_url
 
     async def show(self, session: DialogSession) -> DialogResponse:
+        # Брошенный сценарий («Изменить заказ» и др.) не должен перехватить этот.
+        session.context.pop("after_verify", None)
         order_id = session.context.get("verified_order_id")
         if not order_id:
             session.state = DialogState.AWAITING_ORDER_ID

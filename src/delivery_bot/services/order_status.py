@@ -90,6 +90,8 @@ class OrderStatusService:
 
     async def start(self, session: DialogSession) -> DialogResponse:
         """Старт сценария статуса."""
+        # Брошенный сценарий («Изменить заказ» и др.) не должен перехватить этот.
+        session.context.pop("after_verify", None)
         verified_id = session.context.get("verified_order_id")
         if verified_id:
             return await self._show_order(session, str(verified_id))
@@ -117,6 +119,7 @@ class OrderStatusService:
         Повторный ввод last4 не нужен, если полный телефон заказа совпадает
         с телефоном заказа, подтверждённого в этой сессии (``phone_order_id``).
         """
+        session.context.pop("after_verify", None)
         oid = order_id.strip().upper()
         last4 = session.context.get("phone_last4")
         owner_order_id = session.context.get("phone_order_id")
