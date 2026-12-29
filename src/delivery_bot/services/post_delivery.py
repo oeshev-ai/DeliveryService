@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import Numeric, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from delivery_bot.config import Settings
@@ -20,6 +20,8 @@ from delivery_bot.integrations.oms.repository import OmsRepository, to_order_dto
 from delivery_bot.services.order_policy import OrderStatus, can_claim, can_reorder
 
 CLAIM_WINDOW_DAYS = 14
+# Ключ advisory-блокировки на выдачу номера заказа.
+_ORDER_ID_LOCK = 720_001
 
 
 def claim_denied_reason(
@@ -173,13 +175,11 @@ def _reorder_created(order: OrderModel) -> ReorderConfirmResponse:
 
 
 async def _next_order_id(session: AsyncSession) -> str:
-    max_num = await session.scalar(
-        select(func.max(OrderModel.id)).where(OrderModel.id.like("ORD-%"))
-    )
-    if not max_num:
-        return "ORD-2001"
-    try:
-        num = int(str(max_num).split("-", 1)[1])
-    except (IndexError, ValueError):
-        num = 2000
-    return f"ORD-{num + 1}"
+    """Следующий номер: максимум сравнивается как число, а не как строка.
+
+    Блокировка до конца транзакции не даёт двум заказам получить один номер.
+    """
+    await session.execute(select(func.pg_advisory_xact_lock(_ORDER_ID_LOCK)))
+    number = cast(func.substring(OrderModel.id, "^ORD-([0-9]+)$"), Numeric)
+    max_num = await session.scalar(select(func.max(number)))
+    return f"ORD-{int(max_num or 2000) + 1}"

@@ -164,3 +164,31 @@ async def test_review_can_be_left_after_skip(api: httpx.AsyncClient) -> None:
     await service.handle_callback(session, "review:rate:5")
     assert "Спасибо" in (await service.handle_input(session, "Отлично")).text
     assert "уже был оставлен" in (await service.handle_callback(session, "review:start")).text
+
+
+async def test_order_numbers_grow_past_four_digits(api: httpx.AsyncClient) -> None:
+    """После ORD-9999 идут ORD-10000, ORD-10001; параллельные номера не совпадают."""
+    engine = create_engine(get_settings())
+    async with session_scope(create_session_factory(engine)) as session:
+        for order_id in ("ORD-9999", "ORD-TEST"):
+            session.add(
+                OrderModel(
+                    id=order_id,
+                    phone="+79001234567",
+                    status="cancelled",
+                    address="Москва",
+                    total_amount=Decimal("100.00"),
+                    items=[OrderItemModel(name="Сок", quantity=1, price=Decimal("100.00"))],
+                )
+            )
+    await engine.dispose()
+
+    async def _reorder(source: str) -> str:
+        resp = await api.post(
+            "/oms/v1/orders/reorder",
+            json={"source_order_id": source, "user_id": "1", "idempotency_key": "number-key"},
+        )
+        return str(resp.json()["order"]["id"])
+
+    created = await asyncio.gather(*(_reorder(s) for s in ("ORD-3002", "ORD-9999", "ORD-TEST")))
+    assert set(created) == {"ORD-10000", "ORD-10001", "ORD-10002"}
