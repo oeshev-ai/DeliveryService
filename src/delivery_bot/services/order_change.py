@@ -134,9 +134,7 @@ class OrderChangeService:
     async def handle_callback(self, session: DialogSession, data: str) -> DialogResponse:
         if data == "change:abort":
             session.state = DialogState.MAIN_MENU
-            session.context.pop("pending_address", None)
-            session.context.pop("pending_surcharge", None)
-            session.context.pop("change_idem", None)
+            self._clear_pending(session)
             return DialogResponse(
                 text="Изменение отменено.",
                 reply_markup=main_menu_keyboard(
@@ -180,6 +178,7 @@ class OrderChangeService:
                 ),
             )
         session.state = DialogState.CHANGE_AWAITING_ADDRESS
+        session.context["change_order_id"] = order.id
         return DialogResponse(
             text=(
                 "Введите новый адрес доставки одной строкой.\n"
@@ -232,7 +231,27 @@ class OrderChangeService:
     async def _confirm_pay(self, session: DialogSession) -> DialogResponse:
         return await self._apply_address(session)
 
+    def _is_stale(self, session: DialogSession) -> bool:
+        """True, если сценарий начат для другого заказа или уже завершён."""
+        pending = session.context.get("change_order_id")
+        return not pending or pending != session.context.get("verified_order_id")
+
+    async def _restart_stale(self, session: DialogSession) -> DialogResponse:
+        """Сбрасывает чужой сценарий и открывает изменение текущего заказа."""
+        self._clear_pending(session)
+        response = await self.start(session)
+        response.text = (
+            "Эта кнопка относится к другому заказу или уже обработана.\n\n" + response.text
+        )
+        return response
+
+    def _clear_pending(self, session: DialogSession) -> None:
+        for key in ("change_order_id", "pending_address", "pending_surcharge", "change_idem"):
+            session.context.pop(key, None)
+
     async def _apply_address(self, session: DialogSession) -> DialogResponse:
+        if self._is_stale(session):
+            return await self._restart_stale(session)
         order_id = str(session.context.get("verified_order_id"))
         address = session.context.get("pending_address")
         idem = session.context.get("change_idem") or uuid4().hex
@@ -250,9 +269,7 @@ class OrderChangeService:
                 reply_markup=main_menu_keyboard(active_order_id=order_id),
             )
 
-        session.context.pop("pending_address", None)
-        session.context.pop("pending_surcharge", None)
-        session.context.pop("change_idem", None)
+        self._clear_pending(session)
         session.state = DialogState.MAIN_MENU
 
         if result.ok and result.order:
@@ -288,6 +305,7 @@ class OrderChangeService:
             )
 
         session.state = DialogState.CHANGE_AWAITING_SLOT
+        session.context["change_order_id"] = order.id
         slots = [(s.id, s.label) for s in rules.slots]
         return DialogResponse(
             text=(
@@ -299,6 +317,8 @@ class OrderChangeService:
         )
 
     async def _apply_slot(self, session: DialogSession, slot_id: str) -> DialogResponse:
+        if self._is_stale(session):
+            return await self._restart_stale(session)
         order_id = str(session.context.get("verified_order_id"))
         try:
             result = await self._oms.change_slot(order_id, slot_id)

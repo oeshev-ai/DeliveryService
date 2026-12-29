@@ -96,8 +96,19 @@ class OmsClient:
             raise OmsError(f"OMS error {resp.status_code}")
         return OrderPublicDTO.model_validate(resp.json())
 
-    async def verify(self, order_id: str, phone_last4: str) -> VerifyResponse:
-        payload = VerifyRequest(order_id=order_id, phone_last4=phone_last4)
+    async def verify(
+        self,
+        order_id: str,
+        phone_last4: str,
+        *,
+        owner_order_id: str | None = None,
+    ) -> VerifyResponse:
+        """Верификация по last4; с ``owner_order_id`` — и по полному телефону."""
+        payload = VerifyRequest(
+            order_id=order_id,
+            phone_last4=phone_last4,
+            owner_order_id=owner_order_id,
+        )
         try:
             resp = await self._http().post(
                 "/oms/v1/orders/verify",
@@ -112,11 +123,17 @@ class OmsClient:
         data: dict[str, Any] = resp.json()
         return VerifyResponse.model_validate(data)
 
-    async def list_by_last4(self, phone_last4: str) -> list[OrderSummaryDTO]:
+    async def list_by_last4(
+        self,
+        phone_last4: str,
+        *,
+        owner_order_id: str,
+    ) -> list[OrderSummaryDTO]:
+        """Заказы с тем же полным телефоном, что у подтверждённого заказа."""
         try:
             resp = await self._http().get(
                 "/oms/v1/orders",
-                params={"phone_last4": phone_last4},
+                params={"phone_last4": phone_last4, "owner_order_id": owner_order_id},
             )
         except httpx.HTTPError as exc:
             logger.warning("oms_list_failed", error=str(exc))

@@ -163,6 +163,7 @@ class OrderCancelService:
             )
 
         session.state = DialogState.CANCEL_MENU
+        session.context["cancel_order_id"] = order.id
         partial_ok = len(order.items) > 1
         return DialogResponse(
             text=(
@@ -184,6 +185,15 @@ class OrderCancelService:
                     active_order_id=session.context.get("verified_order_id")
                 ),
             )
+
+        # Кнопка из старого сообщения не должна действовать на другой заказ.
+        pending_order_id = session.context.get("cancel_order_id")
+        if not pending_order_id or pending_order_id != session.context.get("verified_order_id"):
+            response = await self.start(session)
+            response.text = (
+                "Эта кнопка относится к другому заказу или уже обработана.\n\n" + response.text
+            )
+            return response
 
         if data == "cancel:full":
             return await self._start_full(session)
@@ -389,6 +399,7 @@ class OrderCancelService:
 
     def _clear_pending(self, session: DialogSession) -> None:
         for key in (
+            "cancel_order_id",
             "cancel_mode",
             "cancel_reason",
             "cancel_comment",

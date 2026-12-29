@@ -132,7 +132,7 @@ async def get_order_history(
     redis: Redis = Depends(get_redis),
     settings: Settings = Depends(get_settings),
 ) -> list[WebAppHistoryItem]:
-    """Карусель истории заказов пользователя (по binding last4)."""
+    """Карусель истории: заказы с тем же полным телефоном, что у привязанных."""
     store = WebAppBindingStore(redis, ttl_seconds=settings.webapp_binding_ttl_seconds)
     binding = await store.get(str(user.id))
     if binding is None:
@@ -140,7 +140,11 @@ async def get_order_history(
 
     repo = OmsRepository(session)
     review_repo = PostDeliveryRepository(session)
-    orders = await repo.list_full_by_last4(binding.phone_last4, limit=12)
+    orders = await repo.list_full_by_last4(
+        binding.phone_last4,
+        limit=12,
+        owner_order_ids=binding.order_ids,
+    )
     reviews = await review_repo.get_reviews_for_orders(
         [o.id for o in orders],
         str(user.id),

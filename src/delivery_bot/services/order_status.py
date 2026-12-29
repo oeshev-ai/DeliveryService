@@ -109,15 +109,34 @@ class OrderStatusService:
     async def select_order(self, session: DialogSession, order_id: str) -> DialogResponse:
         """Выбор заказа из списка (callback).
 
-        Если телефон уже подтверждён в этой сессии (список «другие заказы»),
-        повторный ввод last4 не нужен.
+        Повторный ввод last4 не нужен, если полный телефон заказа совпадает
+        с телефоном заказа, подтверждённого в этой сессии (``phone_order_id``).
         """
         oid = order_id.strip().upper()
         last4 = session.context.get("phone_last4")
-        if last4:
-            session.context["verified_order_id"] = oid
-            session.context.pop("pending_order_id", None)
-            return await self._show_order(session, oid)
+        owner_order_id = session.context.get("phone_order_id")
+        if last4 and owner_order_id:
+            try:
+                result = await self._oms.verify(
+                    oid,
+                    str(last4),
+                    owner_order_id=str(owner_order_id),
+                )
+            except OmsError:
+                return DialogResponse(
+                    text=(
+                        "Не удалось проверить заказ — сервис временно недоступен. "
+                        "Попробуйте позже или напишите «оператор»."
+                    ),
+                    reply_markup=main_menu_keyboard(
+                        active_order_id=session.context.get("verified_order_id")
+                    ),
+                )
+            if result.ok and result.order:
+                await self._cache.set(result.order)
+                session.context["verified_order_id"] = result.order.id
+                session.context.pop("pending_order_id", None)
+                return await self._show_order(session, result.order.id)
 
         session.context["pending_order_id"] = oid
         session.state = DialogState.AWAITING_PHONE_LAST4
@@ -195,6 +214,7 @@ class OrderStatusService:
             if cached and cached.phone_last4 == last4:
                 session.context["verified_order_id"] = cached.id
                 session.context["phone_last4"] = last4
+                session.context["phone_order_id"] = cached.id
                 session.state = DialogState.ORDER_STATUS
                 await self._grant_webapp_access(session, cached.id, last4)
                 return DialogResponse(
@@ -236,12 +256,13 @@ class OrderStatusService:
         await self._cache.set(order)
         session.context["verified_order_id"] = order.id
         session.context["phone_last4"] = last4
+        session.context["phone_order_id"] = order.id
         session.context.pop("pending_order_id", None)
         session.state = DialogState.ORDER_STATUS
         await self._grant_webapp_access(session, order.id, last4)
 
         try:
-            siblings = await self._oms.list_by_last4(last4)
+            siblings = await self._oms.list_by_last4(last4, owner_order_id=order.id)
             others = [s for s in siblings if s.id != order.id]
             if others:
                 extras_note = "\n\nДругие заказы с этим телефоном:\n" + format_orders_list(siblings)

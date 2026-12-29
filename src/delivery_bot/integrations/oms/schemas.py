@@ -54,6 +54,10 @@ class VerifyRequest(BaseModel):
 
     order_id: str
     phone_last4: str = Field(min_length=4, max_length=4, pattern=r"^\d{4}$")
+    owner_order_id: str | None = Field(
+        default=None,
+        description="Подтверждённый заказ клиента: полные телефоны должны совпасть",
+    )
 
 
 class VerifyResponse(BaseModel):

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Collection
 from typing import cast
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import InstrumentedAttribute, aliased, selectinload
 
 from delivery_bot.db.models import OrderModel
 from delivery_bot.integrations.oms.schemas import (
@@ -27,6 +29,18 @@ def phone_last4(phone: str) -> str:
     """Возвращает последние 4 цифры телефона."""
     digits = "".join(ch for ch in phone if ch.isdigit())
     return digits[-4:] if len(digits) >= 4 else digits
+
+
+def normalize_phone(phone: str) -> str:
+    """Цифры телефона; российский префикс ``8`` приводится к ``7``."""
+    digits = re.sub(r"[^0-9]", "", phone)
+    return re.sub(r"^8([0-9]{10})$", r"7\1", digits)
+
+
+def _normalized_phone_sql(phone: InstrumentedAttribute[str]) -> ColumnElement[str]:
+    """SQL-выражение с тем же правилом, что у ``normalize_phone``."""
+    digits = func.regexp_replace(phone, "[^0-9]", "", "g")
+    return func.regexp_replace(digits, "^8([0-9]{10})$", r"7\1")
 
 
 def to_order_dto(order: OrderModel) -> OrderDTO:
@@ -79,16 +93,38 @@ class OmsRepository:
             status_label="в пути" if in_transit else "не в пути",
         )
 
-    async def verify(self, order_id: str, last4: str) -> OrderDTO | None:
+    async def verify(
+        self,
+        order_id: str,
+        last4: str,
+        *,
+        owner_order_id: str | None = None,
+    ) -> OrderDTO | None:
+        """Проверяет last4, а с ``owner_order_id`` — и полный телефон.
+
+        ``owner_order_id`` — уже подтверждённый заказ клиента: last4 совпадают
+        и у разных людей, поэтому для «других заказов» их недостаточно.
+        """
         order = await self.get_by_id(order_id)
         if order is None:
             return None
         if phone_last4(order.phone) != last4:
             return None
+        if owner_order_id is not None:
+            owner = await self.get_by_id(owner_order_id)
+            if owner is None or normalize_phone(owner.phone) != normalize_phone(order.phone):
+                return None
         return to_order_dto(order)
 
-    async def list_by_last4(self, last4: str, *, limit: int = 10) -> list[OrderSummaryDTO]:
-        orders = await self.list_full_by_last4(last4, limit=limit)
+    async def list_by_last4(
+        self,
+        last4: str,
+        *,
+        limit: int = 10,
+        owner_order_ids: Collection[str] | None = None,
+    ) -> list[OrderSummaryDTO]:
+        """Краткий список заказов; параметры — как у ``list_full_by_last4``."""
+        orders = await self.list_full_by_last4(last4, limit=limit, owner_order_ids=owner_order_ids)
         return [
             OrderSummaryDTO(
                 id=o.id,
@@ -99,11 +135,19 @@ class OmsRepository:
             for o in orders
         ]
 
-    async def list_full_by_last4(self, last4: str, *, limit: int = 10) -> list[OrderModel]:
+    async def list_full_by_last4(
+        self,
+        last4: str,
+        *,
+        limit: int = 10,
+        owner_order_ids: Collection[str] | None = None,
+    ) -> list[OrderModel]:
         """Полные заказы по last4 одним SQL-запросом с ``selectinload(items)``.
 
         Фильтр — равенство по хранимой колонке ``orders.phone_last4``
         (то же правило, что у ``phone_last4``). Лимит применяется уже к совпадениям.
+        С ``owner_order_ids`` остаются только заказы, чей полный телефон совпадает
+        с телефоном одного из этих (подтверждённых клиентом) заказов.
         """
         stmt = (
             select(OrderModel)
@@ -112,4 +156,11 @@ class OmsRepository:
             .order_by(OrderModel.created_at.desc())
             .limit(limit)
         )
+        if owner_order_ids is not None:
+            owner = aliased(OrderModel)
+            owner_phones = select(_normalized_phone_sql(owner.phone)).where(
+                owner.id.in_([oid.upper() for oid in owner_order_ids]),
+                owner.phone_last4 == last4,
+            )
+            stmt = stmt.where(_normalized_phone_sql(OrderModel.phone).in_(owner_phones))
         return list((await self._session.scalars(stmt)).all())

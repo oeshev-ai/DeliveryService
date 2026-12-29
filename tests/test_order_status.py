@@ -150,6 +150,7 @@ async def test_select_sibling_reuses_verified_last4() -> None:
         context={
             "verified_order_id": "ORD-1001",
             "phone_last4": "4567",
+            "phone_order_id": "ORD-1001",
         },
     )
 
@@ -158,7 +159,43 @@ async def test_select_sibling_reuses_verified_last4() -> None:
     assert session.context["verified_order_id"] == "ORD-1002"
     assert "Арбат" in resp.text
     assert "4 цифр" not in resp.text.lower()
-    oms.verify.assert_awaited_once_with("ORD-1002", "4567")
+    oms.verify.assert_awaited_once_with("ORD-1002", "4567", owner_order_id="ORD-1001")
+    await redis.aclose()
+
+
+@pytest.mark.asyncio
+async def test_select_foreign_order_from_cache_is_denied() -> None:
+    """Чужой заказ в кэше не показывается, если полный телефон не совпал."""
+    redis = FakeRedis(decode_responses=True)
+    oms = AsyncMock(spec=OmsClient)
+    oms.verify.return_value = VerifyResponse(ok=False, reason="not_found_or_mismatch")
+    cache = OrderStatusCache(redis, ttl_seconds=60)
+    await cache.set(
+        OrderDTO(
+            id="ORD-1500",
+            status="paid",
+            address="Москва, чужой адрес",
+            total_amount=Decimal("500"),
+            phone_last4="4567",
+        )
+    )
+    service = OrderStatusService(oms, cache, AttemptLimiter(redis))
+    session = DialogSession(
+        channel="telegram",
+        user_id="1",
+        consent_accepted=True,
+        state=DialogState.ORDER_STATUS,
+        context={
+            "verified_order_id": "ORD-1001",
+            "phone_last4": "4567",
+            "phone_order_id": "ORD-1001",
+        },
+    )
+
+    resp = await service.select_order(session, "ORD-1500")
+    assert "чужой адрес" not in resp.text
+    assert session.state == DialogState.AWAITING_PHONE_LAST4
+    assert session.context["verified_order_id"] == "ORD-1001"
     await redis.aclose()
 
 

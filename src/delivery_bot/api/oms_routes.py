@@ -69,7 +69,11 @@ async def verify_order(
 ) -> VerifyResponse:
     """Верификация: номер заказа + последние 4 цифры телефона."""
     repo = OmsRepository(session)
-    order = await repo.verify(body.order_id.strip().upper(), body.phone_last4)
+    order = await repo.verify(
+        body.order_id.strip().upper(),
+        body.phone_last4,
+        owner_order_id=body.owner_order_id,
+    )
     if order is None:
         return VerifyResponse(ok=False, reason="not_found_or_mismatch")
     return VerifyResponse(ok=True, order=order)
@@ -80,7 +84,11 @@ async def list_orders(
     phone_last4: Annotated[str, Query(min_length=4, max_length=4, pattern=r"^\d{4}$")],
     _: None = Depends(require_api_key),
     session: AsyncSession = Depends(get_db_session),
+    owner_order_id: Annotated[str | None, Query(min_length=1, max_length=32)] = None,
 ) -> list[OrderSummaryDTO]:
-    """Список заказов по last4 телефона."""
+    """Список заказов по last4; с ``owner_order_id`` — только с тем же полным телефоном."""
     repo = OmsRepository(session)
-    return await repo.list_by_last4(phone_last4)
+    return await repo.list_by_last4(
+        phone_last4,
+        owner_order_ids=None if owner_order_id is None else [owner_order_id],
+    )

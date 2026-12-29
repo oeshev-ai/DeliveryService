@@ -68,7 +68,8 @@ class ReorderService:
 
     async def start(self, session: DialogSession) -> DialogResponse:
         last4 = session.context.get("phone_last4")
-        if not last4:
+        owner_order_id = session.context.get("phone_order_id")
+        if not last4 or not owner_order_id:
             session.state = DialogState.AWAITING_ORDER_ID
             session.context["after_verify"] = "reorder"
             return DialogResponse(
@@ -79,7 +80,10 @@ class ReorderService:
             )
 
         try:
-            orders = await self._oms.list_by_last4(str(last4))
+            orders = await self._oms.list_by_last4(
+                str(last4),
+                owner_order_id=str(owner_order_id),
+            )
         except OmsError:
             return DialogResponse(
                 text="Не удалось загрузить историю заказов.",
@@ -122,7 +126,23 @@ class ReorderService:
         return DialogResponse(text="Неизвестное действие.")
 
     async def _preview(self, session: DialogSession, order_id: str) -> DialogResponse:
+        last4 = session.context.get("phone_last4")
+        owner_order_id = session.context.get("phone_order_id")
+        if not last4 or not owner_order_id:
+            return await self.start(session)
         try:
+            owned = await self._oms.verify(
+                order_id,
+                str(last4),
+                owner_order_id=str(owner_order_id),
+            )
+            if not owned.ok:
+                return DialogResponse(
+                    text="Заказ не найден.",
+                    reply_markup=main_menu_keyboard(
+                        active_order_id=session.context.get("verified_order_id")
+                    ),
+                )
             preview = await self._post.reorder_preview(order_id)
         except Exception:
             return DialogResponse(
