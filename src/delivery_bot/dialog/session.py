@@ -107,7 +107,7 @@ class RedisSessionStore:
         return session
 
     async def save(self, session: DialogSession) -> None:
-        """Сохраняет сессию и продлевает TTL."""
+        """Сохраняет сессию, продлевает TTL; без согласия удаляет его ключ."""
         session.touch()
         key = self._session_key(session.channel, session.user_id)
         await self._redis.set(
@@ -121,6 +121,9 @@ class RedisSessionStore:
                 "1",
                 ex=self._consent_ttl,
             )
+        else:
+            # Иначе отозванное согласие вернулось бы при следующем get().
+            await self._redis.delete(self._consent_key(session.channel, session.user_id))
         logger.debug(
             "session_saved",
             channel=session.channel,

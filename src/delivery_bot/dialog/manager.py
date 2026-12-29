@@ -199,6 +199,8 @@ class DialogManager:
 
     def _decline_consent(self, session: DialogSession) -> DialogResponse:
         session.consent_accepted = False
+        # В контексте лежат номер заказа и цифры телефона — без согласия не храним.
+        session.context.clear()
         session.state = DialogState.AWAITING_CONSENT
         return DialogResponse(text=texts.CONSENT_DECLINED_TEXT)
 

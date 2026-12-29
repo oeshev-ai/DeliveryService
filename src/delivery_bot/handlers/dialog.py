@@ -6,7 +6,9 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InaccessibleMessage, Message
 
+from delivery_bot.dialog import texts
 from delivery_bot.dialog.intents import Intent
+from delivery_bot.dialog.keyboards import consent_keyboard
 from delivery_bot.dialog.manager import DialogManager, DialogResponse
 from delivery_bot.dialog.session import DialogSession
 from delivery_bot.dialog.states import DialogState
@@ -260,6 +262,25 @@ async def on_text(
         escalation_service,
     )
     await message.answer(response.text, reply_markup=response.reply_markup)
+
+
+def _requires_consent(query: CallbackQuery, dialog_session: DialogSession) -> bool:
+    """True для кнопок сценариев без согласия; остальные проверяет DialogManager."""
+    allowed = ("consent:", "menu:", "session:")
+    return not dialog_session.consent_accepted and not (query.data or "").startswith(allowed)
+
+
+# Регистрируется первым: старые кнопки не должны работать после отзыва согласия.
+@router.callback_query(_requires_consent)
+async def on_callback_without_consent(
+    query: CallbackQuery,
+    dialog_session: DialogSession,
+) -> None:
+    """Просит согласие вместо выполнения кнопки сценария."""
+    dialog_session.state = DialogState.AWAITING_CONSENT
+    await query.answer()
+    if query.message:
+        await query.message.answer(texts.CONSENT_TEXT, reply_markup=consent_keyboard())
 
 
 @router.callback_query(F.data.startswith("escalation:"))
