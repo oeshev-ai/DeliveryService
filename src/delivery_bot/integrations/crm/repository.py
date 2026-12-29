@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -14,6 +14,9 @@ from delivery_bot.integrations.crm.schemas import (
     EscalationMessageDTO,
     EscalationTicketDTO,
 )
+
+# Сколько после закрытия тикета ещё доставлять ответы оператора.
+_RESOLVED_DELIVERY_WINDOW = timedelta(days=1)
 
 
 def _utcnow() -> datetime:
@@ -184,6 +187,11 @@ class CrmRepository:
         *,
         limit: int = 100,
     ) -> list[tuple[EscalationMessageModel, EscalationTicketModel]]:
+        """Недоставленные ответы открытых и недавно закрытых тикетов.
+
+        Оператор часто отвечает и сразу закрывает тикет — такой ответ тоже нужен
+        клиенту. Окно не даёт разослать старые ответы и вечно повторять отправку.
+        """
         stmt = (
             select(EscalationMessageModel, EscalationTicketModel)
             .join(
@@ -193,7 +201,10 @@ class CrmRepository:
             .where(
                 EscalationMessageModel.sender == "operator",
                 EscalationMessageModel.delivered.is_(False),
-                EscalationTicketModel.status != "resolved",
+                or_(
+                    EscalationTicketModel.status != "resolved",
+                    EscalationTicketModel.resolved_at >= _utcnow() - _RESOLVED_DELIVERY_WINDOW,
+                ),
             )
             .order_by(EscalationMessageModel.id.asc())
             .limit(limit)

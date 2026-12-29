@@ -41,7 +41,7 @@ API (`create_api_app` в `src/delivery_bot/api/__init__.py`) в lifespan выз�
 
 `GET /health` API без lifespan отвечает 200 и `service=api` (`tests/test_health.py`, `test_api_health_ok`). У бота `GET /health` отвечает 200 и `service=bot`; `GET /ready` без Redis — 503 и `checks.redis=false`, с Redis, отвечающим на ping, — 200 и `checks.redis=true` (`test_bot_health_ok`, `test_bot_ready_without_redis_not_ready`, `test_bot_ready_with_redis_ok`).
 
-Воркер (`WorkerSettings` в `src/delivery_bot/worker/__init__.py`): функции `heartbeat`, `process_review_reminders`, `process_operator_replies`. Cron: heartbeat в минуты 0 и 30, напоминания об отзыве каждые 5 минут, доставка ответов оператора каждые 2 минуты. Очередь напоминаний — Redis sorted set `review:reminder:queue`.
+Воркер (`WorkerSettings` в `src/delivery_bot/worker/__init__.py`): функции `heartbeat`, `process_review_reminders`, `process_operator_replies`. Cron: heartbeat в минуты 0 и 30, напоминания об отзыве каждые 5 минут, доставка ответов оператора каждые 2 минуты (в том числе по тикетам, закрытым не больше суток назад). Очередь напоминаний — Redis sorted set `review:reminder:queue`.
 
 `ViberAdapter`, `WhatsAppAdapter` и `WebWidgetAdapter`: `is_ready()` возвращает `False` (`tests/test_health.py`, `test_stub_channels_not_ready`).
 

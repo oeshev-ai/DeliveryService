@@ -206,6 +206,8 @@ class EscalationService:
                 AddEscalationMessageRequest(sender="customer", body=message),
             )
         except CrmError:
+            if await self._is_ticket_resolved(session):
+                return self._leave_handoff(session, texts.OPERATOR_TICKET_RESOLVED)
             return DialogResponse(
                 text="Не удалось отправить сообщение. Попробуйте ещё раз.",
                 reply_markup=_handoff_keyboard(),
@@ -221,11 +223,26 @@ class EscalationService:
         if ticket_id:
             with suppress(CrmError):
                 await self._crm.resolve_ticket(int(ticket_id))
+        return self._leave_handoff(session, texts.OPERATOR_HANDOFF_CLOSED)
+
+    async def _is_ticket_resolved(self, session: DialogSession) -> bool:
+        """True, если CRM доступна и активного тикета у клиента больше нет."""
+        try:
+            active = await self._crm.get_active_ticket(
+                channel=session.channel,
+                user_id=session.user_id,
+            )
+        except CrmError:
+            return False
+        return active is None
+
+    def _leave_handoff(self, session: DialogSession, text: str) -> DialogResponse:
+        """Выводит клиента из режима оператора в меню."""
         session.state = DialogState.MAIN_MENU
         session.context.pop("escalation_ticket_id", None)
         session.context.pop("escalation_reason", None)
         return DialogResponse(
-            text=texts.OPERATOR_HANDOFF_CLOSED,
+            text=text,
             reply_markup=main_menu_keyboard(
                 active_order_id=session.context.get("verified_order_id")
             ),
