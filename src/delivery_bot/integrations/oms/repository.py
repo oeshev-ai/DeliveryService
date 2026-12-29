@@ -74,12 +74,19 @@ class OmsRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def get_by_id(self, order_id: str) -> OrderModel | None:
+    async def get_by_id(self, order_id: str, *, for_update: bool = False) -> OrderModel | None:
+        """Заказ с позициями; ``for_update`` блокирует строку до конца транзакции.
+
+        Блокировка нужна перед изменением: параллельный запрос дождётся коммита
+        и увидит уже новый статус, а не проведёт второй возврат.
+        """
         stmt = (
             select(OrderModel)
             .where(OrderModel.id == order_id.upper())
             .options(selectinload(OrderModel.items))
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         return cast(OrderModel | None, await self._session.scalar(stmt))
 
     async def get_public(self, order_id: str) -> OrderPublicDTO | None:

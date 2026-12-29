@@ -1,0 +1,91 @@
+"""Параллельные и повторные изменения заказа через HTTP API на реальном Postgres."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+from decimal import Decimal
+
+import httpx
+import pytest
+from fakeredis.aioredis import FakeRedis
+
+from delivery_bot.api import create_api_app
+from delivery_bot.config import get_settings
+from delivery_bot.db.base import Base
+from delivery_bot.db.models import OrderItemModel, OrderModel
+from delivery_bot.db.session import create_engine, create_session_factory, session_scope
+
+
+@pytest.fixture
+async def api() -> AsyncIterator[httpx.AsyncClient]:
+    """API с чистой схемой, оплаченным и доставленным заказами."""
+    get_settings.cache_clear()
+    settings = get_settings()
+    engine = create_engine(settings)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
+    factory = create_session_factory(engine)
+    async with session_scope(factory) as session:
+        for order_id, status in (("ORD-3001", "paid"), ("ORD-3002", "delivered")):
+            session.add(
+                OrderModel(
+                    id=order_id,
+                    phone="+79001234567",
+                    status=status,
+                    address="Москва, ул. Арбат, 1",
+                    total_amount=Decimal("900.00"),
+                    items=[
+                        OrderItemModel(name="Пицца", quantity=1, price=Decimal("600.00")),
+                        OrderItemModel(name="Сок", quantity=1, price=Decimal("300.00")),
+                    ],
+                )
+            )
+    redis = FakeRedis(decode_responses=True)
+    app = create_api_app(enable_lifespan=False)
+    app.state.session_factory = factory
+    app.state.redis = redis
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        headers={"X-API-Key": settings.api_key},
+    ) as client:
+        yield client
+    await redis.aclose()
+    await engine.dispose()
+
+
+async def test_parallel_cancel_refunds_once(api: httpx.AsyncClient) -> None:
+    """Разные ключи идемпотентности, один заказ → один возврат."""
+
+    async def _cancel(key: str) -> bool:
+        resp = await api.post(
+            "/oms/v1/orders/cancel",
+            json={"order_id": "ORD-3001", "reason_code": "other", "idempotency_key": key},
+        )
+        return bool(resp.json()["ok"])
+
+    results = await asyncio.gather(*(_cancel(f"parallel-{i}") for i in range(4)))
+    assert results.count(True) == 1
+
+
+async def test_parallel_partial_cancel_refunds_item_once(api: httpx.AsyncClient) -> None:
+    """Одна и та же позиция не возвращается дважды."""
+    order = (await api.get("/oms/v1/orders/ORD-3001")).json()
+    item_id = order["items"][0]["id"]
+
+    async def _cancel(key: str) -> bool:
+        resp = await api.post(
+            "/oms/v1/orders/partial-cancel",
+            json={
+                "order_id": "ORD-3001",
+                "item_ids": [item_id],
+                "reason_code": "other",
+                "idempotency_key": key,
+            },
+        )
+        return bool(resp.json()["ok"])
+
+    results = await asyncio.gather(*(_cancel(f"partial-{i}") for i in range(3)))
+    assert results.count(True) == 1

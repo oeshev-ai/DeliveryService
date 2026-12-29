@@ -99,7 +99,7 @@ async def change_address(
 ) -> ApplyAddressChangeResponse:
     """Применяет смену адреса с mock-оплатой доплаты."""
     repo = OmsRepository(session)
-    order = await repo.get_by_id(body.order_id)
+    order = await repo.get_by_id(body.order_id, for_update=True)
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
 
@@ -148,7 +148,7 @@ async def change_slot(
 ) -> ApplySlotChangeResponse:
     """Меняет слот/время доставки."""
     repo = OmsRepository(session)
-    order = await repo.get_by_id(body.order_id)
+    order = await repo.get_by_id(body.order_id, for_update=True)
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
 

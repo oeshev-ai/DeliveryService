@@ -103,7 +103,7 @@ async def cancel_order_full(
 ) -> CancelResponse:
     """Полная отмена заказа с возвратом."""
     repo = OmsRepository(session)
-    order = await repo.get_by_id(body.order_id)
+    order = await repo.get_by_id(body.order_id, for_update=True)
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
     return await _do_full_cancel(
@@ -125,7 +125,7 @@ async def cancel_order_partial(
 ) -> CancelResponse:
     """Частичная отмена позиций с пропорциональным возвратом."""
     repo = OmsRepository(session)
-    order = await repo.get_by_id(body.order_id)
+    order = await repo.get_by_id(body.order_id, for_update=True)
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
 
