@@ -24,6 +24,7 @@ from delivery_bot.db.session import (
 from delivery_bot.dialog import texts
 from delivery_bot.integrations.crm.repository import CrmRepository
 from delivery_bot.logging_setup import get_logger, setup_logging
+from delivery_bot.services.review import remember_reminder
 
 logger = get_logger(__name__)
 
@@ -114,11 +115,12 @@ async def process_review_reminders(ctx: dict[str, Any]) -> None:
             ]
         )
         try:
-            await bot.send_message(
+            sent = await bot.send_message(
                 int(user_id),
                 f"Напоминание: как вам заказ <b>{order_id}</b>? Оцените доставку от 1 до 5 ⭐",
                 reply_markup=markup,
             )
+            await remember_reminder(redis, user_id, sent.message_id, order_id.upper())
             logger.info(
                 "review_reminder_sent",
                 user_id=user_id,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from redis.asyncio import Redis
 
 from delivery_bot.dialog.keyboards import main_menu_keyboard
 from delivery_bot.dialog.manager import DialogResponse
@@ -12,6 +13,7 @@ from delivery_bot.integrations.oms.cache import OrderStatusCache
 from delivery_bot.integrations.oms.client import OmsClient, OmsError
 from delivery_bot.integrations.oms.post_delivery_client import PostDeliveryClient
 from delivery_bot.integrations.oms.post_delivery_schemas import (
+    ReviewStatusResponse,
     SkipReviewRequest,
     SubmitReviewRequest,
 )
@@ -20,6 +22,24 @@ from delivery_bot.logging_setup import get_logger
 from delivery_bot.services.order_policy import can_review
 
 logger = get_logger(__name__)
+
+# Сколько помнить, к какому заказу относится сообщение-напоминание.
+_REMINDER_TTL_SECONDS = 30 * 86_400
+
+
+def _reminder_key(user_id: str, message_id: int) -> str:
+    return f"review:reminder:message:{user_id}:{message_id}"
+
+
+async def remember_reminder(redis: Redis, user_id: str, message_id: int, order_id: str) -> None:
+    """Запоминает заказ отправленного напоминания: в callback_data его нет."""
+    await redis.set(_reminder_key(user_id, message_id), order_id, ex=_REMINDER_TTL_SECONDS)
+
+
+async def reminder_order_id(redis: Redis, user_id: str, message_id: int) -> str | None:
+    """Заказ, к которому относится напоминание, или None для других сообщений."""
+    value = await redis.get(_reminder_key(user_id, message_id))
+    return str(value) if value else None
 
 
 def _rating_keyboard(*, order_id: str) -> InlineKeyboardMarkup:
@@ -128,6 +148,22 @@ class ReviewService:
             return await self._submit(session, text)
         return await self.start(session)
 
+    async def handle_reminder(
+        self,
+        session: DialogSession,
+        data: str,
+        order_id: str,
+    ) -> DialogResponse:
+        """Кнопка напоминания: действует на его заказ без повторной проверки телефона.
+
+        Клиент уже подтвердил этот заказ, когда откладывал отзыв, а сессия
+        к моменту напоминания обычно истекла или открыта для другого заказа.
+        """
+        session.context["review_order_id"] = order_id
+        if data != "review:start":
+            return await self.handle_callback(session, data)
+        return await self._offer_rating(session, order_id)
+
     async def _offer(self, session: DialogSession, order_id: str) -> DialogResponse:
         order = await self._load_order(session, order_id)
         if order is None:
@@ -140,25 +176,30 @@ class ReviewService:
                 text="Отзыв доступен только для доставленных заказов.",
                 reply_markup=main_menu_keyboard(active_order_id=order.id),
             )
+        return await self._offer_rating(session, order.id)
+
+    async def _offer_rating(self, session: DialogSession, order_id: str) -> DialogResponse:
+        """Показывает оценку, если отзыва ещё нет или он был отложен."""
         try:
-            status = await self._post.review_status(order.id, session.user_id)
+            status: ReviewStatusResponse = await self._post.review_status(order_id, session.user_id)
         except Exception:
             return DialogResponse(
                 text="Сервис отзывов недоступен.",
-                reply_markup=main_menu_keyboard(active_order_id=order.id),
+                reply_markup=main_menu_keyboard(active_order_id=order_id),
             )
         # «Пропустить» откладывает отзыв: из напоминания его можно оставить.
         postponed = status.review is not None and status.review.skipped
         if not status.can_review and not postponed:
             return DialogResponse(
                 text="Отзыв по этому заказу уже был оставлен.",
-                reply_markup=main_menu_keyboard(active_order_id=order.id),
+                reply_markup=main_menu_keyboard(active_order_id=order_id),
             )
-        session.context["review_order_id"] = order.id
+        session.context["review_order_id"] = order_id
+        session.context.pop("review_rating", None)
         session.state = DialogState.REVIEW
         return DialogResponse(
-            text=f"Оцените заказ <b>{order.id}</b> от 1 до 5:",
-            reply_markup=_rating_keyboard(order_id=order.id),
+            text=f"Оцените заказ <b>{order_id}</b> от 1 до 5:",
+            reply_markup=_rating_keyboard(order_id=order_id),
         )
 
     async def _on_rating(self, session: DialogSession, rating: int) -> DialogResponse:

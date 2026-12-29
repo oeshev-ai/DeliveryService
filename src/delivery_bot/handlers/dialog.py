@@ -5,6 +5,7 @@ from __future__ import annotations
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InaccessibleMessage, Message
+from redis.asyncio import Redis
 
 from delivery_bot.dialog import texts
 from delivery_bot.dialog.intents import Intent
@@ -21,7 +22,7 @@ from delivery_bot.services.order_cancel import OrderCancelService
 from delivery_bot.services.order_change import OrderChangeService
 from delivery_bot.services.order_status import OrderStatusService
 from delivery_bot.services.reorder import ReorderService
-from delivery_bot.services.review import ReviewService
+from delivery_bot.services.review import ReviewService, reminder_order_id
 
 router = Router(name="dialog")
 logger = get_logger(__name__)
@@ -368,8 +369,16 @@ async def on_review_callback(
     query: CallbackQuery,
     dialog_session: DialogSession,
     review_service: ReviewService,
+    redis: Redis,
 ) -> None:
-    response = await review_service.handle_callback(dialog_session, query.data or "")
+    data = query.data or ""
+    order_id = None
+    if query.message and data in {"review:start", "review:skip"}:
+        order_id = await reminder_order_id(redis, dialog_session.user_id, query.message.message_id)
+    if order_id:
+        response = await review_service.handle_reminder(dialog_session, data, order_id)
+    else:
+        response = await review_service.handle_callback(dialog_session, data)
     await query.answer()
     if query.message:
         await query.message.answer(response.text, reply_markup=response.reply_markup)
