@@ -72,6 +72,10 @@ class DialogManager:
             confidence=match.confidence,
         )
 
+        # Отозвать согласие можно всегда, в том числе после истечения сессии.
+        if match.intent == Intent.CONSENT_DECLINE:
+            return self._decline_consent(session)
+
         if session.state == DialogState.SESSION_EXPIRED and match.intent != Intent.CONTINUE:
             if match.intent in {Intent.START, Intent.CONSENT_ACCEPT}:
                 return self._handle_start_or_consent(session, match)
@@ -88,9 +92,6 @@ class DialogManager:
 
         if match.intent == Intent.CONSENT_ACCEPT:
             return self._accept_consent(session)
-
-        if match.intent == Intent.CONSENT_DECLINE:
-            return self._decline_consent(session)
 
         if not session.consent_accepted:
             if match.intent == Intent.HELP:

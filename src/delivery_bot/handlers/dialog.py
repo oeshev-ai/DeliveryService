@@ -407,6 +407,8 @@ async def on_callback(
     data = query.data or ""
     match = dialog_manager.matcher.match_callback(data)
     response = dialog_manager.handle_intent(dialog_session, match, callback_data=data)
+    if match.intent == Intent.CONSENT_DECLINE:
+        await status_service.revoke_webapp_access(dialog_session)
     response = await _resolve_response(
         dialog_session,
         response,

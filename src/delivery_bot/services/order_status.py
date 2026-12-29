@@ -83,6 +83,11 @@ class OrderStatusService:
             phone_last4=phone_last4,
         )
 
+    async def revoke_webapp_access(self, session: DialogSession) -> None:
+        """Закрывает Mini App после отзыва согласия на ПДн."""
+        if self._bindings is not None:
+            await self._bindings.revoke(session.user_id)
+
     async def start(self, session: DialogSession) -> DialogResponse:
         """Старт сценария статуса."""
         verified_id = session.context.get("verified_order_id")

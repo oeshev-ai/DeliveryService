@@ -8,7 +8,7 @@
 
 `DialogSessionMiddleware` (`src/delivery_bot/middleware/__init__.py`) сериализует апдейты одного пользователя: второй обработчик видит состояние, сохранённое первым. `_release_lock` (Lua `_RELEASE_LOCK_LUA`) удаляет ключ лока только при совпадении токена. Если лок не получен, handler не вызывается. `_extract_user_id` читает id из `Update.message.from_user` и из `data["event_from_user"]`.
 
-`RedisSessionStore.get` без записи создаёт сессию в состоянии `AWAITING_CONSENT`. `save` пишет сессию и, при принятом согласии, отдельный ключ согласия; без согласия этот ключ удаляется. «Не принимаю» также очищает контекст сессии, а кнопки сценариев до нового согласия отвечают запросом согласия. `clear_session` удаляет сессию; следующая `get` сохраняет `consent_accepted=True` и ставит состояние `SESSION_EXPIRED`.
+`RedisSessionStore.get` без записи создаёт сессию в состоянии `AWAITING_CONSENT`. `save` пишет сессию и, при принятом согласии, отдельный ключ согласия; без согласия этот ключ удаляется. «Не принимаю» также очищает контекст сессии и закрывает доступ к Mini App (`WebAppBindingStore.revoke`), а кнопки сценариев до нового согласия отвечают запросом согласия. `clear_session` удаляет сессию; следующая `get` сохраняет `consent_accepted=True` и ставит состояние `SESSION_EXPIRED`.
 
 `MockPaymentGateway.refund` (`src/delivery_bot/integrations/payments/mock.py`, `_idempotent_op`) с одним ключом и одной суммой при двух параллельных вызовах возвращает один `payment_id` и `ok=True`. Тот же ключ с другой суммой возвращает `ok=False`, в `message` есть «другой суммой». Разные ключи дают разные `payment_id`.
 

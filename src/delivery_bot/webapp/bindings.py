@@ -58,6 +58,10 @@ class WebAppBindingStore:
         )
         return binding
 
+    async def revoke(self, telegram_user_id: str) -> None:
+        """Закрывает пользователю доступ ко всем заказам."""
+        await self._redis.delete(self._key(telegram_user_id))
+
     async def can_access(self, telegram_user_id: str, order_id: str) -> bool:
         binding = await self.get(telegram_user_id)
         if binding is None:
