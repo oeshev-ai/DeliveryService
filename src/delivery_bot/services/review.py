@@ -147,9 +147,11 @@ class ReviewService:
                 text="Сервис отзывов недоступен.",
                 reply_markup=main_menu_keyboard(active_order_id=order.id),
             )
-        if not status.can_review:
+        # «Пропустить» откладывает отзыв: из напоминания его можно оставить.
+        postponed = status.review is not None and status.review.skipped
+        if not status.can_review and not postponed:
             return DialogResponse(
-                text="Отзыв по этому заказу уже был оставлен или пропущен.",
+                text="Отзыв по этому заказу уже был оставлен.",
                 reply_markup=main_menu_keyboard(active_order_id=order.id),
             )
         session.context["review_order_id"] = order.id

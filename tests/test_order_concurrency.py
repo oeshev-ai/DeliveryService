@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from decimal import Decimal
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -15,6 +16,12 @@ from delivery_bot.config import get_settings
 from delivery_bot.db.base import Base
 from delivery_bot.db.models import OrderItemModel, OrderModel
 from delivery_bot.db.session import create_engine, create_session_factory, session_scope
+from delivery_bot.dialog.session import DialogSession
+from delivery_bot.integrations.oms.cache import OrderStatusCache
+from delivery_bot.integrations.oms.client import OmsClient
+from delivery_bot.integrations.oms.post_delivery_client import PostDeliveryClient
+from delivery_bot.integrations.oms.schemas import OrderDTO
+from delivery_bot.services.review import ReviewService
 
 
 @pytest.fixture
@@ -132,3 +139,28 @@ async def test_cancel_message_escapes_comment(api: httpx.AsyncClient) -> None:
         },
     )
     assert "цена &lt; 500" in resp.json()["message"]
+
+
+async def test_review_can_be_left_after_skip(api: httpx.AsyncClient) -> None:
+    """«Пропустить» → напоминание → отзыв сохраняется; второй раз — уже нет."""
+    base = {"order_id": "ORD-3002", "channel": "telegram", "user_id": "1"}
+    assert (await api.post("/oms/v1/reviews/skip", json=base)).json()["ok"]
+
+    post = PostDeliveryClient("http://test", "key")
+    post._client = api
+    cache = AsyncMock(spec=OrderStatusCache)
+    cache.get.return_value = OrderDTO.model_validate(
+        (await api.get("/oms/v1/orders/ORD-3002")).json()
+    )
+    service = ReviewService(AsyncMock(spec=OmsClient), post, cache)
+    session = DialogSession(
+        channel="telegram",
+        user_id="1",
+        consent_accepted=True,
+        context={"verified_order_id": "ORD-3002"},
+    )
+    assert await service.offer_for_order(session, "ORD-3002") is None
+    assert "Оцените заказ" in (await service.handle_callback(session, "review:start")).text
+    await service.handle_callback(session, "review:rate:5")
+    assert "Спасибо" in (await service.handle_input(session, "Отлично")).text
+    assert "уже был оставлен" in (await service.handle_callback(session, "review:start")).text
