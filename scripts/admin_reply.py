@@ -41,7 +41,8 @@ def main() -> int:
             resp.raise_for_status()
             for row in resp.json():
                 print(
-                    f"#{row['id']} [{row['status']}] user={row['user_id']} order={row.get('order_id')}"
+                    f"#{row['id']} [{row['status']}] user={row['user_id']} "
+                    f"order={row.get('order_id')}"
                 )
             return 0
 
