@@ -9,7 +9,14 @@ from typing import cast
 import structlog
 
 from delivery_bot.config import Settings
-from delivery_bot.security.pii import mask_pii_processor
+from delivery_bot.security.pii import (
+    PiiLogFilter,
+    mask_foreign_event_processor,
+    mask_pii_processor,
+)
+
+# Один экземпляр: повторный setup_logging не добавит фильтр второй раз.
+_access_log_filter = PiiLogFilter()
 
 
 def setup_logging(settings: Settings) -> None:
@@ -44,6 +51,8 @@ def setup_logging(settings: Settings) -> None:
     )
 
     formatter = structlog.stdlib.ProcessorFormatter(
+        # Записи httpx, aiogram и arq идут мимо цепочки structlog.
+        foreign_pre_chain=[cast(structlog.types.Processor, mask_foreign_event_processor)],
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
             renderer,
@@ -57,6 +66,9 @@ def setup_logging(settings: Settings) -> None:
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(settings.log_level.upper())
+
+    # У uvicorn.access свой обработчик, корневой обработчик его не видит.
+    logging.getLogger("uvicorn.access").addFilter(_access_log_filter)
 
     # Снижаем шум от библиотек в local/dev
     logging.getLogger("aiohttp.access").setLevel(logging.WARNING)

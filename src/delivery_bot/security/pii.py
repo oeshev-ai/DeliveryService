@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any, cast
 from urllib.parse import urlparse, urlunparse
 
 _PHONE_RE = re.compile(r"(\+?\d[\d\s\-()]{8,}\d)")
+# Параметры запросов, которые httpx и uvicorn пишут в лог вместе с URL.
+_PII_QUERY_RE = re.compile(r"(?i)([?&](?:phone_last4|last4|phone|user_id)=)[^&\s\"]+")
 _LAST4_FIELD_RE = re.compile(r"^(\d{4})$")
 _TOKEN_LIKE_RE = re.compile(r"(?i)(token|api_key|password|secret|authorization)")
 _SENSITIVE_KEYS = frozenset(
@@ -77,6 +80,32 @@ def mask_pii_in_mapping(data: Any) -> Any:
         masked = _PHONE_RE.sub(lambda m: mask_phone(m.group(1)), data)
         return masked
     return data
+
+
+def mask_pii_in_text(text: str) -> str:
+    """Маскирует ПДн в готовой строке лога: параметры URL и номера телефонов."""
+    return cast(str, mask_pii_in_mapping(_PII_QUERY_RE.sub(r"\1***", text)))
+
+
+class PiiLogFilter(logging.Filter):
+    """Маскирует ПДн в аргументах записи логгера со своим форматом (uvicorn)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                mask_pii_in_text(arg) if isinstance(arg, str) else arg for arg in record.args
+            )
+        return True
+
+
+def mask_foreign_event_processor(
+    logger: Any,
+    method_name: str,
+    event_dict: dict[str, Any],
+) -> dict[str, Any]:
+    """Processor для записей сторонних библиотек: маскирует текст события."""
+    event_dict["event"] = mask_pii_in_text(str(event_dict.get("event", "")))
+    return event_dict
 
 
 def _mask_by_key(key: str, value: str) -> str:
