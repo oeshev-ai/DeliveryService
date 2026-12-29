@@ -40,7 +40,9 @@ def main() -> int:
             resp = client.get("/admin/v1/tickets", auth=auth)
             resp.raise_for_status()
             for row in resp.json():
-                print(f"#{row['id']} [{row['status']}] user={row['user_id']} order={row.get('order_id')}")
+                print(
+                    f"#{row['id']} [{row['status']}] user={row['user_id']} order={row.get('order_id')}"
+                )
             return 0
 
         if args.ticket_id is None or not args.message:

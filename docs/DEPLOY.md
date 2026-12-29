@@ -38,8 +38,8 @@ rm dump.rdb
 
 ```bash
 pip install -e ".[dev]"
-ruff check src tests
-ruff format --check src tests
+ruff check src tests scripts
+ruff format --check src tests scripts
 mypy
 pytest
 ```
