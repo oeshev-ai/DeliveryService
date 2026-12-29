@@ -198,7 +198,7 @@ class OrderStatusService:
                 ),
             )
 
-        last4 = "".join(ch for ch in text.strip() if ch.isdigit())
+        last4 = "".join(ch for ch in text if ch.isascii() and ch.isdigit())
         if len(last4) != 4:
             return DialogResponse(text="Нужны ровно 4 цифры. Попробуйте ещё раз.")
 

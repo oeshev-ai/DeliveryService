@@ -14,6 +14,10 @@ from delivery_bot.logging_setup import get_logger
 
 logger = get_logger(__name__)
 
+# Границы FaqAskRequest.question: иначе запрос не соберётся.
+_QUESTION_MIN_LENGTH = 2
+_QUESTION_MAX_LENGTH = 1000
+
 
 def _topics_keyboard(articles: list[FaqArticleDTO]) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
@@ -115,7 +119,14 @@ class FaqService:
 
     async def ask(self, session: DialogSession, question: str) -> DialogResponse:
         session.state = DialogState.FAQ
-        session.context["faq_last_question"] = question.strip()
+        question = question.strip()
+        if len(question) < _QUESTION_MIN_LENGTH:
+            return DialogResponse(text="Напишите вопрос чуть подробнее, хотя бы одним словом.")
+        if len(question) > _QUESTION_MAX_LENGTH:
+            return DialogResponse(
+                text=f"Вопрос слишком длинный — уложитесь в {_QUESTION_MAX_LENGTH} символов.",
+            )
+        session.context["faq_last_question"] = question
         try:
             result = await self._faq.ask(question)
         except FaqError:

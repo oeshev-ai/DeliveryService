@@ -21,6 +21,11 @@ from delivery_bot.observability.metrics import inc_escalation
 
 logger = get_logger(__name__)
 
+# Предел текста в CRM-схемах; сообщение Telegram бывает длиннее (4096).
+_MESSAGE_MAX_LENGTH = 4000
+# Длина колонки escalation_tickets.reason; вопрос целиком есть в transcript.
+_REASON_MAX_LENGTH = 64
+
 
 def _handoff_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
@@ -102,6 +107,11 @@ class EscalationService:
         session: DialogSession,
         text: str,
     ) -> DialogResponse:
+        if len(text.strip()) > _MESSAGE_MAX_LENGTH:
+            return DialogResponse(
+                text=f"Сообщение слишком длинное — уложитесь в {_MESSAGE_MAX_LENGTH} символов.",
+            )
+
         if session.state == DialogState.ESCALATION_AWAITING_DESCRIPTION:
             return await self._create_ticket(session, text.strip())
 
@@ -143,7 +153,7 @@ class EscalationService:
                 text="Опишите проблему чуть подробнее (минимум 3 символа).",
             )
 
-        reason = str(session.context.get("escalation_reason") or "operator")
+        reason = str(session.context.get("escalation_reason") or "operator")[:_REASON_MAX_LENGTH]
         order_id = session.context.get("verified_order_id")
         payload = CreateEscalationTicketRequest(
             channel=session.channel,

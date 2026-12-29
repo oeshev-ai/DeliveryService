@@ -23,6 +23,10 @@ from delivery_bot.services.status_formatter import status_badge
 
 logger = get_logger(__name__)
 
+# Границы AddressQuoteRequest.address: иначе запрос не соберётся.
+_ADDRESS_MIN_LENGTH = 5
+_ADDRESS_MAX_LENGTH = 500
+
 
 def _change_menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
@@ -189,8 +193,15 @@ class OrderChangeService:
 
     async def _on_address(self, session: DialogSession, text: str) -> DialogResponse:
         order_id = str(session.context.get("verified_order_id"))
+        address = " ".join(text.split())
+        if len(address) < _ADDRESS_MIN_LENGTH:
+            return DialogResponse(text="Адрес слишком короткий. Укажите улицу и дом.")
+        if len(address) > _ADDRESS_MAX_LENGTH:
+            return DialogResponse(
+                text=f"Адрес слишком длинный — уложитесь в {_ADDRESS_MAX_LENGTH} символов.",
+            )
         try:
-            quote = await self._oms.quote_address(order_id, text)
+            quote = await self._oms.quote_address(order_id, address)
         except OmsError:
             return DialogResponse(
                 text="Сервис временно недоступен. Попробуйте позже или «оператор».",

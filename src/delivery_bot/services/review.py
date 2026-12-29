@@ -192,7 +192,7 @@ class ReviewService:
                     channel=session.channel,
                     user_id=session.user_id,
                     rating=int(rating),
-                    comment=comment.strip(),
+                    comment=comment.strip()[:1000],
                 )
             )
         except Exception:
