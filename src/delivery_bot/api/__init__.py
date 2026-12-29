@@ -56,7 +56,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         # Схема БД накатывается через Alembic (см. docker-compose / alembic upgrade head).
         async with session_scope(factory) as session:
-            await seed_orders(session)
+            if settings.demo_orders_enabled:
+                await seed_orders(session)
             await seed_faq(session)
         app.state.db_ready = True
         logger.info("api_db_ready")

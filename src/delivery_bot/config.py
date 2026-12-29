@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     webapp_init_data_max_age_seconds: int = 86_400
 
     llm_faq_enabled: bool = False
+    # None — только вне production; на демо-стенде включается явно.
+    seed_demo_orders: bool | None = None
     payment_mock: bool = True
     oms_mock: bool = True
 
@@ -75,6 +77,13 @@ class Settings(BaseSettings):
     review_reminder_delay_seconds: int = 3600
 
     metrics_enabled: bool = True
+
+    @property
+    def demo_orders_enabled(self) -> bool:
+        """Нужно ли создавать демо-заказы при старте API."""
+        if self.seed_demo_orders is None:
+            return self.app_env != "production"
+        return self.seed_demo_orders
 
     @field_validator("app_env", mode="before")
     @classmethod

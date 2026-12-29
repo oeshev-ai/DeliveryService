@@ -32,6 +32,7 @@
 | `WEBAPP_BINDING_TTL_SECONDS` | `86400` |
 | `WEBAPP_INIT_DATA_MAX_AGE_SECONDS` | `86400` |
 | `LLM_FAQ_ENABLED` | `false` |
+| `SEED_DEMO_ORDERS` | не задано: `true` вне production, `false` в production |
 | `PAYMENT_MOCK` | `true` |
 | `OMS_MOCK` | `true` |
 | `YANDEX_MAPS_API_KEY` | пустая строка |

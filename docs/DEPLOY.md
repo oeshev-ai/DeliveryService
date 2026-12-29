@@ -37,7 +37,7 @@ pytest
 
 Бот (`src/delivery_bot/bot_app.py`) поднимает health-сервер aiohttp (`start_health_server`) и вешает `DialogSessionMiddleware` на `dp.update`. Лимитер попыток создаётся из `Settings.verify_max_attempts`, `verify_attempt_window_seconds`, `verify_block_seconds`. Клиенты OMS, post-delivery, FAQ и CRM ходят на `Settings.oms_base_url` с `Settings.api_key`. Трекинг в процессе бота — `MockTmsService`.
 
-API (`create_api_app` в `src/delivery_bot/api/__init__.py`) в lifespan вызывает `seed_orders` и `seed_faq`, кладёт в `app.state` движок, фабрику сессий и Redis. Статика Mini App монтируется на `/ui`, если каталог `webapp/static` существует. Документация FastAPI: `/docs`, `/redoc`.
+API (`create_api_app` в `src/delivery_bot/api/__init__.py`) в lifespan вызывает `seed_orders` (в production — только при `SEED_DEMO_ORDERS=true`, это нужно демо-стенду) и `seed_faq`, кладёт в `app.state` движок, фабрику сессий и Redis. Статика Mini App монтируется на `/ui`, если каталог `webapp/static` существует. Документация FastAPI: `/docs`, `/redoc`.
 
 `GET /health` API без lifespan отвечает 200 и `service=api` (`tests/test_health.py`, `test_api_health_ok`). У бота `GET /health` отвечает 200 и `service=bot`; `GET /ready` без Redis — 503 и `checks.redis=false`, с Redis, отвечающим на ping, — 200 и `checks.redis=true` (`test_bot_health_ok`, `test_bot_ready_without_redis_not_ready`, `test_bot_ready_with_redis_ok`).
 

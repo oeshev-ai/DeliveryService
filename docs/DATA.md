@@ -12,7 +12,7 @@
 
 Ревизия `b7d2f4a81c39` создаёт `idempotent_operations`: ключ операции, заказ-результат и `payment_id`. Строка пишется в одной транзакции с изменением заказа, поэтому повтор смены адреса или повторного заказа с тем же `idempotency_key` возвращает прежний результат и ничего не применяет второй раз.
 
-`seed_orders` добавляет отсутствующие строки и не перезаписывает уже существующий `id`. Телефон `+79001234567` (последние 4 цифры `4567`): `ORD-1001` `delivering`, `ORD-1002` `paid`, `ORD-1004` `delivered`, `ORD-1005` `confirmed`, `ORD-1006` `paid`. Телефон `+79007654321`: `ORD-1003` `assembling`. Для уже лежащего `ORD-1004` в статусе `delivered` без `delivered_at` проставляется момент «сутки назад».
+`seed_orders` запускается при `Settings.demo_orders_enabled` (`SEED_DEMO_ORDERS`; по умолчанию везде, кроме production), добавляет отсутствующие строки и не перезаписывает уже существующий `id`. Телефон `+79001234567` (последние 4 цифры `4567`): `ORD-1001` `delivering`, `ORD-1002` `paid`, `ORD-1004` `delivered`, `ORD-1005` `confirmed`, `ORD-1006` `paid`. Телефон `+79007654321`: `ORD-1003` `assembling`. Для уже лежащего `ORD-1004` в статусе `delivered` без `delivered_at` проставляется момент «сутки назад».
 
 Статусы `OrderStatus`: `created`, `confirmed`, `paid`, `assembling`, `ready`, `handed_to_courier`, `delivering`, `delivered`, `cancelled`.
 
