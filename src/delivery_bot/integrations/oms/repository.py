@@ -10,7 +10,7 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased, selectinload
 
-from delivery_bot.db.models import OrderModel
+from delivery_bot.db.models import IdempotentOperationModel, OrderModel
 from delivery_bot.integrations.oms.schemas import (
     OrderDTO,
     OrderItemDTO,
@@ -88,6 +88,16 @@ class OmsRepository:
         if for_update:
             stmt = stmt.with_for_update()
         return cast(OrderModel | None, await self._session.scalar(stmt))
+
+    async def get_operation(self, key: str) -> IdempotentOperationModel | None:
+        """Уже выполненная операция с этим ключом."""
+        return await self._session.get(IdempotentOperationModel, key)
+
+    def add_operation(self, key: str, *, order_id: str, payment_id: str | None = None) -> None:
+        """Отмечает операцию выполненной в текущей транзакции."""
+        self._session.add(
+            IdempotentOperationModel(key=key, order_id=order_id, payment_id=payment_id)
+        )
 
     async def get_public(self, order_id: str) -> OrderPublicDTO | None:
         order = await self.get_by_id(order_id)

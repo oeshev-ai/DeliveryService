@@ -5,7 +5,9 @@
 
 * нет колонки ``orders.phone_last4`` — ``48a5fd403aa1``, затем upgrade
   донакатывает эту колонку;
-* колонка уже есть (create_all текущих моделей) — ``head``.
+* колонка есть, но нет таблицы ``idempotent_operations`` — ``e6b1c0a4d2f3``,
+  таблицу создаёт upgrade;
+* есть и то и другое (create_all текущих моделей) — ``head``.
 
 Пустая БД не штампуется: код возврата 0, схему создаёт ``alembic upgrade head``.
 
@@ -30,6 +32,8 @@ from delivery_bot.db.alembic_url import set_sqlalchemy_url
 
 # Схема initial_schema, ещё без хранимой колонки orders.phone_last4.
 _LEGACY_BASELINE = "48a5fd403aa1"
+# Есть orders.phone_last4, ещё без таблицы idempotent_operations.
+_LEGACY_PHONE_LAST4 = "e6b1c0a4d2f3"
 
 
 async def legacy_db_action(database_url: str) -> str:
@@ -71,7 +75,18 @@ async def legacy_db_action(database_url: str) -> str:
                     "AND column_name = 'phone_last4'"
                 )
             )
-        revision = "head" if has_last4 else _LEGACY_BASELINE
+            has_operations = await conn.scalar(
+                text(
+                    "SELECT COUNT(*) FROM information_schema.tables "
+                    "WHERE table_schema = 'public' AND table_name = 'idempotent_operations'"
+                )
+            )
+        if not has_last4:
+            revision = _LEGACY_BASELINE
+        elif not has_operations:
+            revision = _LEGACY_PHONE_LAST4
+        else:
+            revision = "head"
         return f"stamp:{revision}"
     finally:
         await engine.dispose()

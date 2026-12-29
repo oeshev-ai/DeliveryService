@@ -89,3 +89,32 @@ async def test_parallel_partial_cancel_refunds_item_once(api: httpx.AsyncClient)
 
     results = await asyncio.gather(*(_cancel(f"partial-{i}") for i in range(3)))
     assert results.count(True) == 1
+
+
+async def test_change_address_retry_adds_surcharge_once(api: httpx.AsyncClient) -> None:
+    """Повтор с тем же ключом не прибавляет доплату второй раз."""
+    body = {
+        "order_id": "ORD-3001",
+        "address": "Химки, ул. Ленина 1",
+        "idempotency_key": "address-key-1",
+    }
+    first = (await api.post("/oms/v1/orders/change-address", json=body)).json()
+    second = (await api.post("/oms/v1/orders/change-address", json=body)).json()
+    assert first["ok"] and second["ok"]
+    assert first["payment_id"] == second["payment_id"]
+    assert Decimal(second["order"]["total_amount"]) == Decimal("1150.00")
+
+
+async def test_parallel_reorder_same_key_creates_one_order(api: httpx.AsyncClient) -> None:
+    """Один ключ → один новый заказ, другой ключ → следующий."""
+
+    async def _reorder(key: str) -> str:
+        resp = await api.post(
+            "/oms/v1/orders/reorder",
+            json={"source_order_id": "ORD-3002", "user_id": "1", "idempotency_key": key},
+        )
+        return str(resp.json()["order"]["id"])
+
+    same = await asyncio.gather(*(_reorder("reorder-key-1") for _ in range(3)))
+    assert set(same) == {"ORD-3003"}
+    assert await _reorder("reorder-key-2") == "ORD-3004"

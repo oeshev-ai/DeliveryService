@@ -81,6 +81,26 @@ class OrderItemModel(Base):
     order: Mapped[OrderModel] = relationship(back_populates="items")
 
 
+class IdempotentOperationModel(Base):
+    """Выполненная операция над заказом: повтор с тем же ключом её не применяет.
+
+    Пишется в одной транзакции с изменением заказа, поэтому запись есть
+    тогда и только тогда, когда изменение сохранено.
+    """
+
+    __tablename__ = "idempotent_operations"
+
+    key: Mapped[str] = mapped_column(String(128), primary_key=True)
+    # Заказ-результат: изменённый или созданный операцией
+    order_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("orders.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    payment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class FaqArticleModel(Base):
     """Статья FAQ / knowledge base."""
 

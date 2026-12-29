@@ -114,14 +114,23 @@ async def confirm_reorder(
     *,
     settings: Settings,
 ) -> ReorderConfirmResponse:
-    preview = await build_reorder_preview(session, body.source_order_id)
+    """Создаёт новый заказ; повтор с тем же ключом возвращает уже созданный."""
+    repo = OmsRepository(session)
+    # Блокировка исходного заказа выстраивает параллельные повторы в очередь.
+    source = await repo.get_by_id(body.source_order_id, for_update=True)
+    if source is None:
+        return ReorderConfirmResponse(ok=False, message="Заказ не найден.")
+
+    operation_key = f"reorder:{source.id}:{body.idempotency_key}"
+    done = await repo.get_operation(operation_key)
+    if done is not None:
+        created = await repo.get_by_id(done.order_id)
+        if created is not None:
+            return _reorder_created(created)
+
+    preview = await build_reorder_preview(session, source.id)
     if not preview.ok:
         return ReorderConfirmResponse(ok=False, message=preview.message)
-
-    repo = OmsRepository(session)
-    source = await repo.get_by_id(body.source_order_id)
-    if source is None:
-        return ReorderConfirmResponse(ok=False, message="Исходный заказ не найден.")
 
     new_id = await _next_order_id(session)
     new_order = OrderModel(
@@ -145,15 +154,21 @@ async def confirm_reorder(
     )
     session.add(new_order)
     await session.flush()
+    repo.add_operation(operation_key, order_id=new_id)
+    await session.flush()
     await session.refresh(new_order)
 
+    return _reorder_created(new_order)
+
+
+def _reorder_created(order: OrderModel) -> ReorderConfirmResponse:
     return ReorderConfirmResponse(
         ok=True,
         message=(
-            f"Создан новый заказ <b>{new_id}</b> на сумму {preview.total_amount} ₽.\n"
-            f"Позиций: {len(new_order.items)}."
+            f"Создан новый заказ <b>{order.id}</b> на сумму {order.total_amount} ₽.\n"
+            f"Позиций: {len(order.items)}."
         ),
-        order=to_order_dto(new_order),
+        order=to_order_dto(order),
     )
 
 

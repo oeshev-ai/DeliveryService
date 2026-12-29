@@ -103,13 +103,28 @@ async def change_address(
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
 
+    quote = quote_address_change(body.address)
+    operation_key = f"change_address:{order.id}:{body.idempotency_key}"
+    done = await repo.get_operation(operation_key)
+    if done is not None:
+        return ApplyAddressChangeResponse(
+            ok=True,
+            message=(
+                "Адрес обновлён. Платёж уже был выполнен ранее"
+                if quote.surcharge > 0
+                else "Адрес обновлён без доплаты."
+            ),
+            payment_id=done.payment_id,
+            surcharge=quote.surcharge,
+            order=to_order_dto(order),
+        )
+
     if not can_change_address(order.status):
         return ApplyAddressChangeResponse(
             ok=False,
             message=address_change_denied_reason(order.status),
         )
 
-    quote = quote_address_change(body.address)
     if not quote.ok:
         return ApplyAddressChangeResponse(ok=False, message=quote.message)
 
@@ -125,6 +140,7 @@ async def change_address(
 
     order.address = quote.normalized_address
     order.total_amount = Decimal(order.total_amount) + quote.surcharge
+    repo.add_operation(operation_key, order_id=order.id, payment_id=pay.payment_id)
     await session.flush()
 
     return ApplyAddressChangeResponse(

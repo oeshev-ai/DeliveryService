@@ -22,9 +22,10 @@ def _load_stamp() -> ModuleType:
 class _Conn:
     """Ответ information_schema для сценария stamp."""
 
-    def __init__(self, *, orders: int = 1, phone_last4: int = 0) -> None:
+    def __init__(self, *, orders: int = 1, phone_last4: int = 0, operations: int = 0) -> None:
         self._orders = orders
         self._phone_last4 = phone_last4
+        self._operations = operations
 
     async def scalar(self, statement: object, *_args: object, **_kwargs: object) -> int:
         sql = str(statement)
@@ -34,6 +35,8 @@ class _Conn:
             return 0
         if "phone_last4" in sql:
             return self._phone_last4
+        if "idempotent_operations" in sql:
+            return self._operations
         if "orders" in sql:
             return self._orders
         raise AssertionError(sql)
@@ -104,21 +107,26 @@ def test_stamp_legacy_cli_is_not_nested_in_running_loop(monkeypatch: pytest.Monk
     assert stamped == ["48a5fd403aa1"]
 
 
-def test_stamp_legacy_with_phone_last4_uses_head(monkeypatch: pytest.MonkeyPatch) -> None:
-    """create_all текущих моделей уже содержит phone_last4 — stamp head."""
+@pytest.mark.parametrize(("operations", "expected"), [(1, "head"), (0, "e6b1c0a4d2f3")])
+def test_stamp_legacy_with_phone_last4(
+    monkeypatch: pytest.MonkeyPatch,
+    operations: int,
+    expected: str,
+) -> None:
+    """Полная схема — head; без idempotent_operations таблицу донакатит upgrade."""
     import alembic.command
 
     module = _load_stamp()
     monkeypatch.setattr(
         module,
         "create_async_engine",
-        lambda _url: _Engine(_Conn(phone_last4=1)),
+        lambda _url: _Engine(_Conn(phone_last4=1, operations=operations)),
     )
     stamped: list[str] = []
     monkeypatch.setattr(alembic.command, "stamp", lambda _cfg, rev: stamped.append(rev))
 
     assert module.main() == 0
-    assert stamped == ["head"]
+    assert stamped == [expected]
 
 
 def test_stamp_legacy_fresh_db_skips_stamp(monkeypatch: pytest.MonkeyPatch) -> None:
